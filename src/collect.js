@@ -128,25 +128,28 @@ export async function collect(now = Date.now()) {
   state.usage.spent = Math.max(state.usage.spent || 0, await billedThisMonth(now));
   const store = new Map((await load('flights.json', [])).map((f) => [f.id, f]));
 
-  const errors = [];
+  const errors = [], missed = [];
+  let primaryFailed = false;
   for (const [icao, a] of Object.entries(AIRPORTS)) {
     const last = Date.parse(state.coverage[icao]?.through || 0);
     const saving = overPace(state.usage.spent, now);   // ahead of budget: Havana landings only
     if (!a.primary && (saving || now - last < 20 * H)) continue;
     try { await collectAirport(icao, now, store, state, saving); }
-    catch (e) { errors.push(`${a.iata}: ${e.message}`); if (e instanceof BudgetError) break; }
+    catch (e) { missed.push(a.city); if (a.primary) primaryFailed = true; errors.push(`${a.iata}: ${e.message}`); if (e instanceof BudgetError) break; }
   }
   const cutoff = iso(now - RULES.keepDays * D);
   const flights = [...store.values()].filter((f) => (f.on || f.eta || f.sch || iso(now)) > cutoff);
   const summary = analyze({ flights, coverage: state.coverage, usage: { ...state.usage, limit: LIMIT }, now });
-  summary.errors = errors;
+  summary.missed = missed;
   await alertOnChange(state, summary.status);
   await save('flights.json', flights);
   await save('state.json', state);
   await save('daily.csv', toCsv(summary.daily));
   await save('summary.json', summary);
   console.log(`${iso(now)} status=${summary.status.level} last24=${summary.status.last24 ?? '-'} spent=$${state.usage.spent.toFixed(3)} of $${LIMIT.toFixed(2)}`);
-  if (errors.length) throw new Error('Collection problems:\n' + errors.join('\n'));
+  if (errors.length) console.error('Collection problems:\n' + errors.join('\n'));
+  // Smaller airports are simply retried next run. Only a Havana failure fails the job.
+  if (primaryFailed) throw new Error('Havana could not be updated: ' + errors[0]);
   return summary;
 }
 

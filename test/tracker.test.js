@@ -72,6 +72,20 @@ test('collector: paging, history, outage, gap and spending cap', async () => {
   srv.close();
 });
 
+test('a smaller airport failing does not fail the run', async () => {
+  const srv = http.createServer((q, r) => {
+    if (q.url.startsWith('/account/usage')) return r.end('{"total_cost":0}');
+    if (q.url.includes('MUVR')) { r.writeHead(503); return r.end(); }
+    r.end(JSON.stringify({ [new URL(q.url, 'http://x').pathname.split('/').at(-1)]: [], links: null }));
+  });
+  await new Promise((r) => srv.listen(0, r));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cft-'));
+  const { execFile } = await import('node:child_process');
+  await new Promise((res, rej) => execFile(process.execPath, [new URL('../src/collect.js', import.meta.url).pathname], { env: { ...process.env, DATA_DIR: dir, AEROAPI_KEY: 'k', AEROAPI_BASE: `http://localhost:${srv.address().port}`, REQUEST_PAUSE_MS: '0' } }, (e) => e ? rej(e) : res()));
+  assert.deepEqual(JSON.parse(await fs.readFile(path.join(dir, 'summary.json'), 'utf8')).missed, ['Varadero']);
+  srv.close();
+});
+
 test('a full month stays under the limit, even with constant re-runs', async () => {
   // Busy board: 24 Havana arrivals a day, 3 a day elsewhere; run every hour (6x the normal rate).
   let paid = 0;
