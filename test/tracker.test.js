@@ -32,6 +32,7 @@ test('collector: paging, history, outage, gap and spending cap', async () => {
     if (q.url.startsWith('/account/usage')) { if (usageDown) { r.writeHead(500); return r.end(); } return r.end(JSON.stringify({ total_cost: billed })); }
     calls++;
     if (down) { r.writeHead(500); return r.end('down'); }
+    if (calls === 2) { r.writeHead(502); return r.end('blip'); }               // one-off error is retried
     assert.equal(q.headers['x-apikey'], 'k');
     const u = new URL(q.url, 'http://x'), [, , ap, , kind] = u.pathname.split('/');
     let a = ap === 'MUHA' && kind === 'arrivals' ? flights.filter((f) => f.actual_on >= u.searchParams.get('start') && f.actual_on < u.searchParams.get('end')).reverse() : [];
