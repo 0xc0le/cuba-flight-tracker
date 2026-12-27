@@ -1,0 +1,23 @@
+date,scope,complete_data,American,Delta,Southwest,JetBlue,United,regular_us_total,other_us,non_us,regular_7day_avg
+2026-12-17,Havana,no,1,0,0,0,0,1,0,1,
+2026-12-18,Havana,yes,6,1,1,0,0,8,4,12,
+2026-12-19,Havana,yes,6,1,1,0,0,8,7,11,
+2026-12-20,Havana,yes,6,1,1,0,0,8,2,9,
+2026-12-21,Havana,yes,6,1,1,0,0,8,4,6,
+2026-12-22,Havana,yes,6,1,1,0,0,8,4,10,
+2026-12-23,Havana,yes,6,1,1,0,0,8,6,11,
+2026-12-24,Havana,yes,6,1,1,0,0,8,4,9,8
+2026-12-25,Havana,yes,6,1,1,0,0,8,1,7,8
+2026-12-26,Havana,yes,6,0,1,0,0,7,3,13,7.9
+2026-12-27,Havana,no,5,1,1,0,0,7,2,6,
+2026-12-17,All tracked Cuban airports,no,1,0,0,0,0,1,0,1,
+2026-12-18,All tracked Cuban airports,no,9,1,1,0,0,11,4,13,
+2026-12-19,All tracked Cuban airports,no,11,1,1,0,0,13,8,12,
+2026-12-20,All tracked Cuban airports,no,10,1,1,0,0,12,4,10,
+2026-12-21,All tracked Cuban airports,no,10,1,1,0,0,12,5,8,
+2026-12-22,All tracked Cuban airports,no,10,1,1,0,0,12,4,11,
+2026-12-23,All tracked Cuban airports,no,10,1,1,0,0,12,8,12,
+2026-12-24,All tracked Cuban airports,no,10,1,1,0,0,12,6,9,
+2026-12-25,All tracked Cuban airports,no,10,1,1,0,0,12,2,8,
+2026-12-26,All tracked Cuban airports,no,11,0,1,0,0,12,4,15,
+2026-12-27,All tracked Cuban airports,no,9,1,1,0,0,11,2,7,
