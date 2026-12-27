@@ -1,0 +1,13 @@
+{
+  "name": "cuba-flight-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "collect": "node src/collect.js",
+    "demo": "node src/demo.js",
+    "test": "node --test --test-force-exit"
+  }
+}

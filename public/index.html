@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>US–Cuba Flight Tracker</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><h1>US–Cuba flight tracker</h1><p id="asof"></p></header>
+<div id="demo" class="demo" hidden><b>Simulated data.</b> Invented flights, for showing how the page behaves. <span id="demolinks"></span></div>
+<main id="main" hidden>
+  <section id="status" class="status" aria-live="polite"></section>
+  <section class="facts" id="facts"></section>
+  <section>
+    <div class="head"><h2>Regular US flights landing per day</h2>
+      <div class="ctl"><select id="scope" aria-label="Airports"><option value="havana">Havana</option><option value="all">All Cuba</option></select>
+      <select id="range" aria-label="Period"><option value="14">14 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="0">All</option></select></div></div>
+    <div class="legend" id="legend"></div>
+    <div class="plot" id="bars"></div>
+    <ol class="events" id="events"></ol>
+  </section>
+  <section>
+    <h2>US service against everyone else</h2>
+    <p class="sub">7-day average of daily landings. If only the US line falls, the change is specific to US service. If both fall, look for an airport or airspace closure.</p>
+    <div class="legend" id="legend2"></div>
+    <div class="plot" id="lines"></div>
+  </section>
+  <section>
+    <h2>Routes</h2>
+    <div class="scroll"><table id="routes"></table></div>
+  </section>
+  <section>
+    <h2>Havana arrivals board</h2>
+    <p class="sub">Regular US flights, past 48 hours and next 24, Eastern time.</p>
+    <div class="scroll"><table id="board"></table></div>
+  </section>
+  <details><summary>Daily numbers as a table</summary><div class="scroll"><table id="daily"></table></div><p id="csv"><a href="data/daily.csv">Download CSV</a></p></details>
+  <details><summary>How status is decided</summary>
+    <ul>
+      <li><b>Halted:</b> no regular US flight has landed in Havana for 24 hours. <b>Ceased:</b> 72 hours.</li>
+      <li><b>Sharp drop:</b> the last 24 hours are below half a typical day. <b>Reduced:</b> the 7-day average is below 75% of it.</li>
+      <li>A typical day is the median full day over the four weeks before the latest landing.</li>
+      <li>Regular means American, Delta, Southwest, JetBlue, United and their regional partners, from the contiguous US. Charters and cargo are counted apart.</li>
+      <li>A route is overdue when it has gone at least a day and well past its usual gap without a landing, and stopped after at least 72 hours.</li>
+      <li>Only landings count as flights. A day without full data is drawn hatched, never as zero.</li>
+      <li>“No arrival” means the flight was listed but no landing was ever reported. It may have been cancelled, or the report may be missing.</li>
+    </ul><p class="sub" id="spend"></p></details>
+  <p class="check">Confirm a halt at the source: <a href="https://www.flightaware.com/live/airport/MUHA">Havana on FlightAware</a> · <a href="https://notams.aim.faa.gov/notamSearch/">FAA NOTAM search</a></p>
+</main>
+<main id="empty" hidden><h2>No flight data yet</h2><p>Add your AeroAPI key and run the collector once. The first run loads about the last 10 days. Steps are in README.md.</p><p>See it with simulated data: <a href="?demo=normal">normal service</a> or <a href="?demo=halt">a halt</a>.</p></main>
+<div id="tip" class="tip" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

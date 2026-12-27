@@ -1,0 +1,76 @@
+# US–Cuba flight tracker
+
+Tracks regular airline flights from the contiguous US into Cuba, charts the daily trend, and tells you when US service to Havana stops. No packages to install: plain Node 20+.
+
+Data comes from FlightAware AeroAPI, which is the only thing you need an account for.
+
+## Step 1: get an AeroAPI key
+
+1. Create a FlightAware account and choose the **Personal** AeroAPI tier. It includes up to $5 of free usage a month.
+2. Create an API key in the AeroAPI portal and keep it private. It never goes in the code.
+
+### Staying inside the free $5
+
+- The app stops at **$4.50** a month. You can lower that with `MONTHLY_BUDGET_USD`, but not raise it past $4.75.
+- Before each run it asks FlightAware what your account has spent this month, across all your keys. That check is free. If it fails, no paid requests are made.
+- The limit is checked before every paid request, including retries. A simulated busy month came to $4.33 at $0.005 per result page.
+- If spending runs ahead of the calendar, it drops to Havana landings only.
+- If the limit is reached, updates stop until next month and the page says its data is out of date.
+- It can't control anything else that uses your FlightAware account, or a price change by FlightAware.
+
+The Personal tier is for personal or academic use only, not business use.
+
+## Step 2, option A: GitHub (free, no server)
+
+1. Create a new **public** GitHub repository with a `main` branch.
+2. In **Settings > Secrets and variables > Actions**, add a secret named `AEROAPI_KEY`.
+3. In **Settings > Pages**, set the source to **GitHub Actions**.
+4. Push this folder's contents to `main`, including the hidden `.github` folder:
+
+   ```
+   git init -b main && git add . && git commit -m "Flight tracker"
+   git remote add origin https://github.com/YOU/REPO.git
+   git push -u origin main
+   ```
+5. In **Actions**, open "Track flights and publish" and press **Run workflow**. The first run takes a few minutes and loads about the last 10 days.
+
+Your page is at `https://YOU.github.io/REPO/`. It then updates about every 4 hours. GitHub can start scheduled runs late, sometimes by hours. The page shows "Data out of date" after 14 hours without an update, and **Run workflow** forces one. The page and collected data are public; the key is not.
+
+## Step 2, option B: your own server or a container host
+
+Steadier timing. Use a host with a persistent disk mounted at `/data`, or history is lost on restart.
+
+```
+docker build -t cuba-flights .
+docker run -d --restart unless-stopped -p 8080:8080 -v cuba-data:/data -e AEROAPI_KEY=your-key cuba-flights
+```
+
+Without Docker: `AEROAPI_KEY=your-key npm start`. Run a single copy only. Don't run options A and B together.
+
+## Phone alerts (optional)
+
+Install the free ntfy app, subscribe to a long random topic name, and set `NTFY_TOPIC` to it (a repository secret in option A, an environment variable in option B). You get a push when the status changes. Anyone who knows the topic name can read it. `ALERT_WEBHOOK_URL` works for Slack-style webhooks.
+
+## What the statuses mean
+
+| Status | Rule, for regular US arrivals in Havana |
+|---|---|
+| Ceased | None for 72 hours |
+| Halted | None for 24 hours |
+| Sharp drop | Last 24 hours below 50% of a typical day |
+| Reduced | 7-day average below 75% of a typical day |
+
+A typical day is the median full day in the 4 weeks before the latest landing. The rules, airlines and airports are all in `src/config.js`.
+
+## Limits worth knowing
+
+- History starts about 10 days before your first run. Older data isn't available on this tier.
+- Only flights **into** Cuba are counted, to halve the cost. Return flights are not tracked.
+- Havana is checked every run; the other five airports once a day.
+- FlightAware doesn't flag every cancellation, so the status relies on actual landings.
+- A provider outage could look like a halt. The page shows whether flights from other countries are still landing. If those are also zero, confirm before relying on it.
+- Update `public/events.json` by hand to add numbered markers to the chart.
+
+## Preview and tests
+
+`npm start` without a key, then open `/?demo=normal` or `/?demo=halt` for simulated data. Run `npm test` for the tests.
