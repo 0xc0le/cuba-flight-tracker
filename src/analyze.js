@@ -140,7 +140,7 @@ function board(flights, landed, coverage) {
     .sort((a, b) => (a.t < b.t ? 1 : -1));
 }
 
-export function analyze({ flights, coverage, usage = null, now = Date.now(), demo = false }) {
+export function analyze({ flights, coverage, now = Date.now(), demo = false }) {
   const landed = flights.filter((f) => f.on && !f.x);
   const today = dayOf(now);
   const havana = dailySeries(landed, ['MUHA'], coverage, today);
@@ -149,7 +149,7 @@ export function analyze({ flights, coverage, usage = null, now = Date.now(), dem
   const asOf = coverage.MUHA?.through || null;
   const upcoming = b.filter((r) => ['scheduled', 'en route', 'due'].includes(r.state));
   return {
-    demo, generated: new Date(now).toISOString(), asOf, timeZone: TIME_ZONE, usage,
+    demo, generated: new Date(now).toISOString(), asOf, timeZone: TIME_ZONE,
     status: { ...havanaStatus(landed, havana, coverage.MUHA), next24: upcoming.length },
     daily: { havana, all }, routes: routes(landed, coverage), board: b,
   };

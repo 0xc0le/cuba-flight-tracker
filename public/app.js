@@ -34,7 +34,6 @@ function head() {
   const reason = stale ? `The last successful update was ${Math.floor(age)} hours ago, so this page cannot tell whether flights are still operating. Last known status: ${LEVEL[s.level][0].toLowerCase()}.` : s.reason;
   $('status').style.setProperty('--s', `var(${col})`);
   $('status').innerHTML = `<p class="lvl" style="margin:0">${icon(ic, col)}${name}</p><p>${esc(reason)}</p>` + ((S.missed || S.errors)?.length ? `<p class="sub">${S.missed ? `FlightAware didn’t return data for ${esc(S.missed.join(', '))} in the latest update.` : 'Some smaller airports didn’t load in the latest update.'} The next run tries again.</p>` : '');
-  if (S.usage) $('spend').textContent = `FlightAware usage this month: $${S.usage.spent.toFixed(2)} of a $${S.usage.limit.toFixed(2)} limit.`;
   const L = s.lastLanding;
   const f = (label, big, small) => `<div><span>${label}</span><b>${big}</b><small>${small}</small></div>`;
   $('facts').innerHTML =

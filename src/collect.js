@@ -139,7 +139,7 @@ export async function collect(now = Date.now()) {
   }
   const cutoff = iso(now - RULES.keepDays * D);
   const flights = [...store.values()].filter((f) => (f.on || f.eta || f.sch || iso(now)) > cutoff);
-  const summary = analyze({ flights, coverage: state.coverage, usage: { ...state.usage, limit: LIMIT }, now });
+  const summary = analyze({ flights, coverage: state.coverage, now });
   summary.missed = missed;
   await alertOnChange(state, summary.status);
   await save('flights.json', flights);
