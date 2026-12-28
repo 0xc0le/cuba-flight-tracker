@@ -76,6 +76,10 @@ The map shows tracked Havana flights in the air, using adsb.lol positions passed
 
 Hourly traffic from Cloudflare Radar, compared with the median for the same hour over the previous 7 days. Below 75% is "Below normal" and below 50% is "Sharp drop", based on the latest 3 full hours. It needs a free Cloudflare token (Account > Radar > Read) in `CLOUDFLARE_RADAR_TOKEN`. The data is licensed CC BY-NC 4.0, so non-commercial use only.
 
+## Betting odds
+
+`src/markets.js` finds open Polymarket questions about US military action against Cuba and saves their odds and past week at each run. While the page is open, `public/markets.js` also reads Polymarket's public live price feed in the visitor's browser. Both are read only and need no key. New markets are picked up automatically. Odds never affect the flight status.
+
 ## Alerts and timeline
 
 `public/alerts.json` (State Department level, embassy alerts) and `public/events.json` (timeline) are updated by a scheduled Claude task, along with the airspace notices. Timeline entries are marked "Officially confirmed" or "Reported by news media". `node src/rebuild.js` rebuilds the dashboard from saved data without any paid requests.
