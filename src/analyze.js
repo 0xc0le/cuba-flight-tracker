@@ -100,8 +100,21 @@ function serviceState(ts, asOf, cov, slack = 1) {
   return quiet > slack * Math.max(24 * H, 1.5 * usual) ? 'quiet' : 'flying';
 }
 
+// What the airport lists say about flights due since the last landing. Landings alone keep saying "flying" for a day or more
+// after an airline cancels. Used only where cancellations are collected and the lists are fresh.
+function outlook(flights, last, asOf, cov, state) {
+  if (!cov.cancelled || !(asOf - Date.parse(cov.listed || 0) < 6 * H) || !['flying', 'quiet', 'once'].includes(state)) return { state };
+  const t = (f) => Date.parse(f.eta || f.sch), due = flights.filter((f) => !f.on && !f.g && Date.parse(f.sch || f.eta) > last);
+  const open = due.filter((f) => !f.x && t(f) > asOf - 3 * H).sort((a, b) => t(a) - t(b)), soon = open.filter((f) => t(f) < asOf + D);
+  const off = due.filter((f) => f.x && Math.abs(Date.parse(f.sch || f.eta) - asOf) < D);
+  const next = open[0] ? new Date(t(open[0])).toISOString() : null;
+  if (off.length) return { state: soon.length ? 'some' : 'cancelled', off: off.length, next };
+  if (!open.length && asOf - last > D && state !== 'once') return { state: 'idle', next };
+  return { state: state === 'quiet' && soon.length ? 'flying' : state, next };
+}
+
 // Non-US passenger airlines into Havana. An airline seen only once gets no verdict.
-function foreignAirlines(landed, cov) {
+function foreignAirlines(landed, cov, flights) {
   if (!cov?.through) return [];
   const asOf = Date.parse(cov.through), by = new Map();
   for (const f of landed) if (f.d === 'MUHA' && kindOf(f) === 'foreign' && !CARGO.includes(f.op)) by.set(f.op, [...(by.get(f.op) || []), f]);
@@ -110,12 +123,12 @@ function foreignAirlines(landed, cov) {
     return {
       airline: FOREIGN[op] || op, from: [...new Set(fs.map((f) => f.oi || f.o))].sort(), last: new Date(ts.at(-1)).toISOString(),
       week: spanCovered(asOf - 7 * D, asOf, cov) ? ts.filter((t) => t > asOf - 7 * D).length : null,
-      state: ts.length < 2 ? 'once' : serviceState(ts, asOf, cov, 2),
+      ...outlook(flights.filter((f) => f.d === 'MUHA' && f.op === op && kindOf(f) === 'foreign'), ts.at(-1), asOf, cov, ts.length < 2 ? 'once' : serviceState(ts, asOf, cov, 2)),
     };
   }).sort((a, b) => (b.week || 0) - (a.week || 0) || b.last.localeCompare(a.last));
 }
 
-function routes(landed, coverage) {
+function routes(landed, coverage, flights) {
   const by = new Map();
   for (const f of landed) {
     if (kindOf(f) !== 'regular') continue;
@@ -135,7 +148,7 @@ function routes(landed, coverage) {
       carrier, from: fs[0].oi || o.slice(1), to: AIRPORTS[d]?.iata || d, city: AIRPORTS[d]?.city || d,
       last: new Date(last).toISOString(), asOf: cov.through,
       week: seen(7) ? count(7 * D, 0) : null, prevWeek: seen(14) ? count(14 * D, 7 * D) : null,
-      state: serviceState(ts, asOf, cov),
+      ...outlook(flights.filter((f) => f.d === d && f.o === o && CARRIERS[f.op] === carrier), last, asOf, cov, serviceState(ts, asOf, cov)),
     };
   }).sort((a, b) => (b.to === 'HAV') - (a.to === 'HAV') || (b.week || 0) - (a.week || 0));
 }
@@ -175,7 +188,7 @@ export function analyze({ flights, coverage, now = Date.now(), demo = false }) {
   return {
     demo, generated: new Date(now).toISOString(), asOf, timeZone: TIME_ZONE,
     status: { ...havanaStatus(landed, havana, coverage.MUHA), next24: upcoming.length },
-    daily: { havana, all }, routes: routes(landed, coverage), foreign: foreignAirlines(landed, coverage.MUHA), board: b,
+    daily: { havana, all }, routes: routes(landed, coverage, flights), foreign: foreignAirlines(landed, coverage.MUHA, flights), board: b,
   };
 }
 

@@ -142,3 +142,11 @@ test('cancellations come from their own list, and vanished flights stop showing 
   round = 1; broken = true; await run(now + 4 * H + 3 * H - 1); assert.equal(JSON.parse(await fs.readFile(path.join(dir, 'state.json'), 'utf8')).coverage.MUHA.cancelled.error.includes('400'), true);
   srv.close();
 });
+test('cancelled flights change an airline from flying, using the airport lists', () => {
+  const land = (op) => [30, 54, 78].map((h) => F(now - h * H, { op, o: 'LEMD', oi: 'MAD' }));
+  const due = (op, h, x = 0) => ({ id: op + h, ident: op + h, op, o: 'LEMD', oi: 'MAD', d: 'MUHA', sch: iso(now + h * H), eta: iso(now + h * H), off: null, on: null, x });
+  const c = cov({ listed: iso(now), cancelled: { checked: iso(now) } }), flights = [...land('AEA'), due('AEA', 5, 1), due('AEA', 29), ...land('CMP'), due('CMP', 4, 1), due('CMP', 9), ...land('VIV'), due('VIV', 9), ...land('AMX')];
+  const r = Object.fromEntries(analyze({ flights, coverage: c, now }).foreign.map((x) => [x.airline, [x.state, x.off]]));
+  assert.deepEqual(r, { 'Air Europa': ['cancelled', 1], Copa: ['some', 1], Viva: ['flying', undefined], 'Aeroméxico': ['idle', undefined] });
+  assert.equal(analyze({ flights, coverage: cov(), now }).foreign.find((x) => x.airline === 'Air Europa').state, 'flying');       // no lists, no guess
+});
