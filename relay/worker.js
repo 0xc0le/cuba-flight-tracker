@@ -7,7 +7,7 @@
 const AREAS = [[24.5, -82.5], [21, -77]];
 const EDGE = [-90, 16, -69, 31];
 const EVERY = 60000;                                                  // each refresh costs two requests, or three with the military list
-const SITE = "https://0xc0le.github.io";
+const SITE = "https://cuba.monitoringsituations.xyz";
 const START = "https://api.github.com/repos/0xc0le/cuba-flight-tracker/actions/workflows/track.yml/dispatches";
 const AGENT = { "user-agent": "cuba-flight-tracker (https://0xc0le.github.io/cuba-flight-tracker/)" };
 let saved = null, savedAt = 0, busy = 0, resumeAt = 0, keyRefused = 0, mil = [], milAt = 0;
