@@ -100,5 +100,7 @@ test('a ban that vanishes early counts as lifted, but not when the reply looks i
   list = [B({ effectiveStart: at(-3), effectiveEnd: at(5) }), other, other, other]; assert.equal(bans(await liveRun(dir, Z, o))[0].lifted, undefined);
   list = []; assert.equal(bans(await liveRun(dir, Z, o))[0].lifted, undefined);
   list = [other, other, other]; const x = bans(await liveRun(dir, Z, o)); assert.equal(x.length, 1); assert.equal(x[0].lifted, true); assert.ok(Date.parse(x[0].end) <= Date.now());
+  list = [B({ number: 'A0060/26', effectiveStart: at(-1), effectiveEnd: at(20) }), other, other, other]; const dir2 = await fs.mkdtemp(path.join(os.tmpdir(), 'ext-')); const first = list; list = [B({ effectiveStart: at(-3), effectiveEnd: at(5) }), other, other, other]; await liveRun(dir2, Z, o); list = first;
+  const y = bans(await liveRun(dir2, Z, o)); assert.deepEqual(y.map((n) => [n.id, n.replaced, n.lifted]), [['A0060/26', undefined, undefined], ['A0059/26', 'A0060/26', undefined]]); assert.equal(y[1].end, y[0].start);
   srv.close();
 });

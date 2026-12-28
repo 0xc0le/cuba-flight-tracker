@@ -170,7 +170,8 @@ export async function liveRun(dir, zones, { force = false, ...options } = {}) {
     const whole = counts.KICZ > 0 && counts.KICZ >= (old?.counts?.KICZ || 0) / 2;
     for (const b of (old?.notices || []).filter((n) => n.bars && now - Date.parse(n.end) < 14 * DAY && !out.notices.some((x) => x.id === n.id))) {
       const over = Date.parse(b.end) <= now;
-      if (over || !whole) out.notices.push(b); else if (Date.parse(b.start) < now) out.notices.push({ ...b, end: iso(now), lifted: true });
+      const next = out.notices.find((n) => n.bars && Date.parse(n.start) <= Date.parse(b.end) && Date.parse(n.start) > Date.parse(b.start));   // a newer order took over
+      if (next && !over) out.notices.push({ ...b, end: next.start, replaced: next.id }); else if (over || !whole) out.notices.push(b); else if (Date.parse(b.start) < now) out.notices.push({ ...b, end: iso(now), lifted: true });
     }
   } catch (e) { out = { ...old, tried: iso(Date.now()), error: e.message }; }
   await fs.mkdir(dir, { recursive: true });

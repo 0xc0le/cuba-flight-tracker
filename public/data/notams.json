@@ -490,9 +490,9 @@
    "bars": "havana",
    "level": "closed",
    "start": "2026-12-28T07:00:00Z",
-   "end": "2026-12-28T15:13:42.191Z",
+   "end": "2026-12-28T14:35:00Z",
    "altitude": "all altitudes",
-   "lifted": true
+   "replaced": "A0060/26"
   }
  ],
  "review": [],
