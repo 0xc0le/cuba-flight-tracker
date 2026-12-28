@@ -25,10 +25,16 @@ export async function collectInternet(dir) {
   const token = (process.env.CLOUDFLARE_RADAR_TOKEN || '').trim();
   const file = path.join(dir, 'internet.json');
   const old = await fs.readFile(file, 'utf8').then(JSON.parse).catch(() => ({}));
+  const wait = Number(process.env.RADAR_RETRY_MS ?? 20000);
   const get = async (p) => {
-    const res = await fetch(BASE + p, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
-    if (!res.ok) throw new Error(`Cloudflare returned HTTP ${res.status}`);
-    return (await res.json()).result;
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(BASE + p, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
+      if (res.ok) return (await res.json()).result;
+      const why = await res.json().then((b) => (b.errors || []).map((e) => `${e.code} ${e.message}`).join('; ')).catch(() => '');
+      if ((res.status !== 429 && res.status < 500) || attempt >= 3) throw new Error(`Cloudflare returned HTTP ${res.status}${why ? ` (${why.slice(0, 200)})` : ''}`);
+      const asked = Number(res.headers.get('retry-after')) * 1000;
+      await new Promise((r) => setTimeout(r, Math.min(asked > 0 ? asked : wait * 2 ** attempt, 90000)));   // 20s, 40s, 80s
+    }
   };
   let out;
   try {

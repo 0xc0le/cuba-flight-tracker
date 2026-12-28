@@ -7,3 +7,15 @@ test('steady traffic is normal, whatever the time of day', () => { const r = sum
 test('the unfinished hour is ignored', () => { const r = summarize(make((i) => i === 0 ? 0 : 1), now); assert.equal(r.level, 'normal'); assert.equal(r.through, '2026-12-28T03:00:00.000Z'); });
 test('a collapse is a drop, and an old blackout does not distort "typical"', () => { assert.equal(summarize(make((i) => i <= 4 ? .2 : 1), now).level, 'drop'); assert.equal(summarize(make((i) => i > 40 && i < 90 ? .1 : 1), now).level, 'normal'); });
 test('missing data is an error, not an outage', () => { assert.throws(() => summarize({ serie_0: { timestamps: [], values: [] } }, now)); assert.throws(() => summarize(null, now)); });
+test('retries a rate limit, then saves; a refusal keeps the old data', async () => {
+  const http = await import('node:http'), fs = await import('node:fs/promises'), os = await import('node:os'), path = await import('node:path');
+  let n = 0, deny = false;
+  const srv = http.createServer((q, r) => { n++; if (deny) { r.writeHead(403); return r.end('{"errors":[{"code":10000,"message":"Authentication error"}]}'); } if (n < 3) { r.writeHead(429); return r.end(); } r.end(JSON.stringify({ result: q.url.includes('outages') ? { annotations: [] } : { ...make(() => 1), meta: {} } })); });
+  await new Promise((r) => srv.listen(0, r));
+  Object.assign(process.env, { RADAR_BASE: `http://localhost:${srv.address().port}`, RADAR_RETRY_MS: '1', CLOUDFLARE_RADAR_TOKEN: 'x' });
+  const { collectInternet } = await import('../src/internet.js?retry');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'net-')), read = async () => JSON.parse(await fs.readFile(path.join(dir, 'internet.json'), 'utf8'));
+  await collectInternet(dir); assert.equal((await read()).error, undefined);
+  deny = true; await assert.rejects(collectInternet(dir), /403 .*Authentication/); assert.ok((await read()).hours.length);
+  srv.close();
+});
