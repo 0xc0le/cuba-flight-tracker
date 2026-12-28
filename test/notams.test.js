@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { parseNotams, zonesIn, fetchNotams, testRun } from '../src/notams.js';
+import { parseNotams, zonesIn, fetchNotams, testRun, windowsOf, ringIn } from '../src/notams.js';
 const now = Date.parse('2026-12-28T04:00:00Z'), Z = ['W-174C', 'W-174D', 'W-465A', 'W-465B', 'W-168'];
 const N = (o) => ({ type: 'Feature', properties: { coreNOTAMData: { notam: { type: 'N', number: '12/913', location: 'ZMA', effectiveStart: '2026-12-28T04:01:00.000Z', effectiveEnd: '2026-12-28T11:59:00.000Z', text: 'AIRSPACE W174C ACT 5000FT-FL350', ...o } } } });
 test('zone names in the forms notices use', () => {
@@ -40,4 +40,25 @@ test('connects as documented, and reports failures without leaking anything', as
   const saved = await fs.readFile(path.join(dir, 'notams-test.json'), 'utf8'); assert.match(saved, /HTTP 401/); assert.doesNotMatch(saved, /sekret|tok123|client_id/);
   await assert.rejects(fetchNotams({ env: 'other' }), /must be/);
   srv.close();
+});
+test('daily hours become real periods, including past midnight', () => {
+  const w = windowsOf('2022-07-23T11:00:00Z', null, 'DLY 1100-0400', Date.parse('2026-12-28T03:00:00Z'));
+  assert.deepEqual(w.slice(0, 2), [{ start: '2026-12-27T11:00:00Z', end: '2026-12-28T04:00:00Z' }, { start: '2026-12-28T11:00:00Z', end: '2026-12-29T04:00:00Z' }]);
+  assert.equal(windowsOf('2022-07-23T11:00:00Z', null, 'DLY 1100-0400', Date.parse('2026-12-28T05:00:00Z'))[0].start, '2026-12-28T11:00:00Z');
+});
+test('weekday hours, single periods, end dates and hours it cannot read', () => {
+  const t = Date.parse('2026-12-26T00:00:00Z');                                        // a Saturday
+  assert.deepEqual(windowsOf('2026-01-01T00:00:00Z', null, 'MON-FRI 1200-2200', t), [{ start: '2026-12-28T12:00:00Z', end: '2026-12-28T22:00:00Z' }]);
+  assert.deepEqual(windowsOf('2026-12-26T01:00:00Z', '2027-02-01T00:00:00Z', null, t), [{ start: '2026-12-26T01:00:00Z', end: '2027-02-01T00:00:00Z' }]);
+  assert.deepEqual(windowsOf('2026-12-20T00:00:00Z', '2026-12-26T06:00:00Z', 'DAILY 0500-1900', t), [{ start: '2026-12-26T05:00:00Z', end: '2026-12-26T06:00:00Z' }]);
+  assert.equal(windowsOf('2026-01-01T00:00:00Z', null, 'SR-SS', t), null);
+});
+test('areas drawn by corner points are read; curved or distant ones are not', () => {
+  const text = 'STNR ALT RESERVATION TARGET ATC ASSIGNED AIRSPACE FOR MIL OPS WI AN AREA DEFINED AS 2440N08205W TO 2440N08130W TO 243000N0813000W TO 2430N08205W TO POINT OF ORIGIN SFC-FL230';
+  const r = parseNotams([N({ text })], Z, now);
+  assert.deepEqual(r.notices[0].ring, [[-82.083, 24.667], [-81.5, 24.667], [-81.5, 24.5], [-82.083, 24.5], [-82.083, 24.667]]);
+  assert.equal(r.notices[0].altitude, 'surface to 23,000 ft'); assert.equal(r.unread.length, 0);
+  assert.equal(ringIn('2440N08205W TO 2440N08130W THENCE CLOCKWISE ARC TO 2430N08205W'), null);
+  assert.equal(ringIn('4040N07205W TO 4040N07130W TO 4030N07205W'), null);
+  assert.equal(parseNotams([N({ schedule: 'SR-SS' })], Z, now).unread.length, 1);
 });

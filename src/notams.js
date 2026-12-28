@@ -23,34 +23,79 @@ export function zonesIn(text) {
   return [...out];
 }
 const altitude = (text) => {
-  const m = /\b(SFC|\d{3,5}FT|FL\d{2,3})\s?-\s?(\d{3,5}FT|FL\d{2,3}|UNL)\b/.exec(text);
+  const m = /\b(SFC|\d{3,5}FT|FL\d{2,3})\s?(?:-|TO)\s?(\d{3,5}FT|FL\d{2,3}|UNL)\b/.exec(text);
   const say = (v) => v === 'SFC' ? 'surface' : v === 'UNL' ? 'unlimited' : v.startsWith('FL') ? `${(Number(v.slice(2)) * 100).toLocaleString('en-US')} ft` : `${Number(v.replace('FT', '')).toLocaleString('en-US')} ft`;
   return m ? `${say(m[1])} to ${say(m[2])}` : null;
 };
 
+const DAY = 864e5, AHEAD = 3 * DAY, DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+// Turns a notice's overall dates plus its hours ("DLY 1100-0400", "MON-FRI 1200-2200", times in UTC)
+// into the actual periods from now to three days ahead. Returns null when the hours are not understood.
+export function windowsOf(start, end, schedule, now = Date.now()) {
+  const from = Date.parse(start), to = Math.min(end ? Date.parse(end) : Infinity, now + AHEAD);
+  const out = (list) => list.map(([a, b]) => [Math.max(a, from), Math.min(b, to)]).filter(([a, b]) => b > a && b > now).map(([a, b]) => ({ start: iso(a), end: iso(b) }));
+  const s = (schedule || '').toUpperCase().trim().replace(/\s+/g, ' ');
+  // A single period keeps its published end, however far off.
+  if (!s || /^(H24|DLY H24|DAILY H24)$/.test(s)) return end && from < now + AHEAD ? (Date.parse(end) > now ? [{ start: iso(from), end: iso(Date.parse(end)) }] : []) : out([[from, Infinity]]);
+  const m = /^(DLY|DAILY|(?:(?:SUN|MON|TUE|WED|THU|FRI|SAT)[ ,-]?)+) ?(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(s);
+  if (!m || m[2] > 24 || m[4] > 24 || m[3] > 59 || m[5] > 59) return null;
+  const on = new Set();
+  if (/^D/.test(m[1])) DAYS.forEach((d, i) => on.add(i));
+  else for (const part of m[1].trim().split(/[ ,]+/)) {
+    const [x, y = x] = part.split('-').map((d) => DAYS.indexOf(d));
+    if (x < 0 || y < 0) return null;
+    for (let i = x; ; i = (i + 1) % 7) { on.add(i); if (i === y) break; }
+  }
+  const a = (m[2] * 60 + +m[3]) * 6e4; let b = (m[4] * 60 + +m[5]) * 6e4; if (b <= a) b += DAY;   // past midnight
+  const list = [];
+  for (let d = Math.floor(now / DAY) * DAY - DAY; d < now + AHEAD; d += DAY) if (on.has(new Date(d).getUTCDay())) list.push([d + a, d + b]);
+  return out(list);
+}
+
+// An area written as corner points: "2440N08205W TO 2430N08205W TO ... TO POINT OF ORIGIN" (seconds optional).
+const STRAITS = [-86, 21.5, -79, 26];
+export function ringIn(text) {
+  if (/\b(ARC|RADIUS|CLOCKWISE|COUNTERCLOCKWISE|\d+NM)\b/.test(text)) return null;       // curved: corners alone would mislead
+  const pts = [...text.matchAll(/\b(\d{2})(\d{2})(\d{2})?(?:\.\d+)?N\s?\/?\s?(\d{3})(\d{2})(\d{2})?(?:\.\d+)?W\b/g)]
+    .map((m) => [-(+m[4] + m[5] / 60 + (m[6] || 0) / 3600), +m[1] + m[2] / 60 + (m[3] || 0) / 3600].map((v) => Math.round(v * 1000) / 1000));
+  if (pts.length > 1 && String(pts[0]) === String(pts.at(-1))) pts.pop();
+  if (pts.length < 3 || !pts.some(([x, y]) => x >= STRAITS[0] && x <= STRAITS[2] && y >= STRAITS[1] && y <= STRAITS[3])) return null;
+  return [...pts, pts[0]];
+}
+const RESERVED = /\bALT(ITUDE)? RESERVATION\b|\bMIL(ITARY)? OPS\b|\b(ROCKET|MISSILE|LIVE FIR\w*|GUNNERY)\b|\bAIRSPACE\b.*\b(ACT|CLSD)\b/;
+
 export function parseNotams(features, zones, now = Date.now()) {
-  const notices = [], review = [], seen = new Set();
+  const notices = [], review = [], unread = [], seen = new Set();
   for (const f of features) {
     const n = f?.properties?.coreNOTAMData?.notam;
     if (!n?.text || n.type === 'C') continue;                                      // "C" cancels another notice
     const start = iso(n.effectiveStart), end = n.effectiveEnd ? iso(n.effectiveEnd) : null;
     if (!start || (n.cancelationDate && Date.parse(n.cancelationDate) <= now) || (end && Date.parse(end) <= now)) continue;
     const text = n.text.toUpperCase().replace(/\s+/g, ' '), loc = n.icaoLocation || n.location || '';
-    const base = { id: n.number, start, ...(end ? { end } : {}), ...(n.schedule ? { schedule: n.schedule } : {}) };
-    if (/\bACT(IVE|IVATED)?\b/.test(text)) for (const zone of zonesIn(text)) {
-      const key = zone + start + end;
-      if (!zones.includes(zone) || seen.has(key)) continue;                         // domestic and international copies repeat
-      seen.add(key); const alt = altitude(text);
-      notices.push({ ...base, zone, level: 'warning', ...(alt ? { altitude: alt } : {}) });
+    const alt = altitude(text), extra = { level: 'warning', ...(alt ? { altitude: alt } : {}) };
+    const named = zonesIn(text).filter((z) => zones.includes(z)), active = /\bACT(IVE|IVATED)?\b/.test(text);
+    const ring = named.length || n.classification === 'FDC' ? null : RESERVED.test(text) ? ringIn(text) : null;   // FDC areas come from the restrictions feed
+    const areas = named.length && active ? named.map((zone) => ({ zone })) : ring ? [{ title: 'Reserved military airspace', ring }] : [];
+    const hours = n.schedule || /\b(?:DLY|DAILY) \d{4}-\d{4}\b/.exec(text)?.[0] || '';
+    const windows = areas.length ? windowsOf(start, end, hours, now) : [];
+    if (windows) for (const area of areas) for (const w of windows) {
+      const key = JSON.stringify([area, w]);
+      if (seen.has(key)) continue;                                                 // domestic and international copies repeat
+      seen.add(key); notices.push({ id: n.number, ...area, ...w, ...extra });
     }
+    const coords = /\d{4,6}N\s?\/?\s?0(79|8[0-5])\d{2}/.test(text) && RESERVED.test(text) && n.classification !== 'FDC';
+    if (!windows || (!areas.length && (named.length || coords))) unread.push({ id: n.number, schedule: n.schedule || undefined, text: n.text.slice(0, 900) });
     // Possible closures are never decided by a pattern. They are set aside for a person to read.
     const cuba = /\b(MUFH|HAVANA|CUBA)\b/.test(text) || /^MU/.test(loc);
-    if (cuba && /PROHIBIT|NOT AUTHORIZED|(AIRSPACE|FIR|AD)\s+(IS\s+)?(CLSD|CLOSED)|CLSD TO/.test(text)) review.push({ ...base, location: loc, text: n.text.slice(0, 600) });
+    if (cuba && /PROHIBIT|NOT AUTHORIZED|(AIRSPACE|FIR|AD)\s+(IS\s+)?(CLSD|CLOSED)|CLSD TO/.test(text)) review.push({ id: n.number, start, ...(end ? { end } : {}), location: loc, text: n.text.slice(0, 600) });
   }
-  return { notices, review };
+  return { notices, review, unread };
 }
 
-export async function fetchNotams({ env = process.env.FAA_NMS_ENV, base, spacing } = {}) {
+// Extra questions asked of the test system only: is 50 a cap, and what else is there for Cuba?
+const PROBES = ['location=ZMA&classification=DOMESTIC', 'location=ZMA&classification=INTERNATIONAL', 'location=ZMA&classification=FDC', 'location=ZMA&feature=AIRSPACE', 'latitude=24&longitude=-82.4&radius=90', 'location=MIA', 'location=MUHA', 'location=MUVR', 'location=MUHG', 'location=MUSC', 'location=MUCU'];
+
+export async function fetchNotams({ env = process.env.FAA_NMS_ENV, base, spacing, probes = [] } = {}) {
   const id = (process.env.FAA_CLIENT_ID || '').trim(), secret = (process.env.FAA_CLIENT_SECRET || '').trim();
   if (!HOSTS[env]) throw new Error('FAA_NMS_ENV must be "test" or "production"');
   if (!id || !secret) throw new Error('FAA_CLIENT_ID or FAA_CLIENT_SECRET is not set');
@@ -59,26 +104,31 @@ export async function fetchNotams({ env = process.env.FAA_NMS_ENV, base, spacing
   if (!auth.ok) throw new Error(`Sign-in failed: HTTP ${auth.status}`);              // never echo the reply: it can hold account details
   const token = (await auth.json()).access_token;
   if (!token) throw new Error('Sign-in reply had no token');
-  const features = [], counts = {};
-  for (const loc of LOCATIONS) {
+  const features = [], counts = {}, probed = {};
+  const ask = async (query) => {
     await sleep(wait);
-    const res = await fetch(`${host}/nmsapi/v1/notams?location=${loc}`, { redirect: 'error', headers: { authorization: `Bearer ${token}`, nmsResponseFormat: 'GEOJSON' }, signal: AbortSignal.timeout(45000) });
-    if (!res.ok) throw new Error(`Notices for ${loc}: HTTP ${res.status}`);
+    const res = await fetch(`${host}/nmsapi/v1/notams?${query}`, { redirect: 'error', headers: { authorization: `Bearer ${token}`, nmsResponseFormat: 'GEOJSON' }, signal: AbortSignal.timeout(45000) });
+    if (!res.ok) throw new Error(`Notices for ${query}: HTTP ${res.status}`);
     const list = (await res.json())?.data?.geojson;
-    if (!Array.isArray(list)) throw new Error(`Notices for ${loc}: unexpected reply`);
-    counts[loc] = list.length; features.push(...list);
-  }
+    if (!Array.isArray(list)) throw new Error(`Notices for ${query}: unexpected reply`);
+    return list;
+  };
+  for (const loc of LOCATIONS) { const list = await ask(`location=${loc}`); counts[loc] = list.length; features.push(...list); }
+  if (env === 'test') for (const q of probes) probed[q] = await ask(q).catch((e) => e.message);
   if (!counts.ZMA) throw new Error('No notices at all for Miami Center, which is not believable');
-  return { features, counts };
+  return { features, counts, probed };
 }
 
 // Test run: records whether it worked and what was understood. The page does not read this file.
 export async function testRun(dir, zones, options) {
   let out;
   try {
-    const { features, counts } = await fetchNotams(options), parsed = parseNotams(features, zones);
-    const missed = features.map((f) => f?.properties?.coreNOTAMData?.notam?.text || '').filter((t) => /\bW-?\s?(174|465|168)/i.test(t) && !parsed.notices.some((n) => zonesIn(t.toUpperCase()).includes(n.zone)));
-    out = { note: 'Connection test against a pre-production system. May contain test notices. Not for use.', ran: new Date().toISOString(), ok: true, counts, notices: parsed.notices, review: parsed.review.length, notUnderstood: missed.slice(0, 10).map((t) => t.slice(0, 200)) };
+    const { features, counts, probed } = await fetchNotams(options), parsed = parseNotams(features, zones);
+    const brief = (list) => list.map((f) => f?.properties?.coreNOTAMData?.notam).filter(Boolean).map((n) => `${n.icaoLocation || n.location} ${n.number}: ${String(n.text).replace(/\s+/g, ' ').slice(0, 220)}`);
+    out = { note: 'Connection test against a pre-production system. May contain test notices. Not for use.', ran: new Date().toISOString(), ok: true, counts, ...parsed, review: parsed.review.length,
+      probes: Object.fromEntries(Object.entries(probed).map(([q, r]) => [q, Array.isArray(r) ? r.length : r])),
+      abroad: brief(features.filter((f) => /^(KICZ|MUFH)$/.test(f?.properties?.coreNOTAMData?.notam?.icaoLocation || f?.properties?.coreNOTAMData?.notam?.location))),
+      cubanAirports: brief(Object.entries(probed).filter(([q, r]) => /=MU/.test(q) && Array.isArray(r)).flatMap(([, r]) => r)).slice(0, 60) };
   } catch (e) { out = { note: 'Connection test', ran: new Date().toISOString(), ok: false, error: e.message }; }
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(path.join(dir, 'notams-test.json'), JSON.stringify(out, null, 1));
@@ -90,5 +140,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   if (process.env.FAA_NMS_ENV !== 'test') { console.log('NOTAM test is off.'); process.exit(0); }
   const { DATA_DIR } = await import('./collect.js');
   const map = JSON.parse(await fs.readFile(new URL('../public/map.json', import.meta.url), 'utf8'));
-  await testRun(DATA_DIR, map.zones.map((z) => z.name));
+  await testRun(DATA_DIR, map.zones.map((z) => z.name), { probes: PROBES });
 }
