@@ -1,9 +1,9 @@
 {
- "checked": "2026-12-28T15:13:42.191Z",
- "tried": "2026-12-28T15:13:42.191Z",
+ "checked": "2026-12-28T17:06:28.328Z",
+ "tried": "2026-12-28T17:06:28.328Z",
  "counts": {
   "ZMA": 48,
-  "MUFH": 8,
+  "MUFH": 11,
   "KICZ": 24
  },
  "notices": [
@@ -43,7 +43,7 @@
    "id": "A2072/22",
    "zone": "W-174G",
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T15:13:42.191Z",
+   "end": "2026-12-31T17:06:28.328Z",
    "level": "warning",
    "standing": true
   },
@@ -75,7 +75,7 @@
    "id": "A2072/22",
    "zone": "W-174B",
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T15:13:42.191Z",
+   "end": "2026-12-31T17:06:28.328Z",
    "level": "warning",
    "standing": true
   },
@@ -195,7 +195,7 @@
     ]
    ],
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T15:13:42.191Z",
+   "end": "2026-12-31T17:06:28.328Z",
    "level": "warning",
    "standing": true
   },
@@ -347,7 +347,7 @@
     ]
    ],
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T15:13:42.191Z",
+   "end": "2026-12-31T17:06:28.328Z",
    "level": "warning",
    "standing": true
   },
@@ -470,7 +470,7 @@
     ]
    ],
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T15:13:42.191Z",
+   "end": "2026-12-31T17:06:28.328Z",
    "level": "warning",
    "intermittent": true,
    "standing": true
@@ -495,6 +495,28 @@
    "replaced": "A0060/26"
   }
  ],
- "review": [],
+ "review": [
+  {
+   "id": "A4926/26",
+   "start": "2026-12-28T17:00:00Z",
+   "end": "2026-12-28T23:59:00Z",
+   "location": "MUFH",
+   "text": "W DEV PROHIBITED RTE L/UL471 BTN IKBIX AND PABEL"
+  },
+  {
+   "id": "A4927/26",
+   "start": "2026-12-28T17:00:00Z",
+   "end": "2026-12-28T23:59:00Z",
+   "location": "MUFH",
+   "text": "N DEV PROHIBITED RTE UR628 BTN VARDER AND UHA"
+  },
+  {
+   "id": "A4925/26",
+   "start": "2026-12-28T17:00:00Z",
+   "end": "2026-12-28T23:59:00Z",
+   "location": "MUFH",
+   "text": "PROHIBITED NAV RTE UM451 BTN EMOVI AND GADRI"
+  }
+ ],
  "unread": []
 }
