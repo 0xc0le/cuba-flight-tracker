@@ -3,12 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>US–Cuba Flight Tracker</title>
+<title>Cuba Sitrep</title>
+<meta name="description" content="US–Cuba flights, airspace closures, travel alerts and events, updated through the day.">
+<script>try{const t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch{}</script>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top"><h1>US–Cuba flight tracker</h1><p id="asof"></p></header>
+<header class="top"><div class="brand"><h1>Cuba Sitrep</h1><p class="tag">US–Cuba flights, airspace, alerts and events</p></div><p id="asof"></p>
+<button class="theme" id="theme" type="button" aria-label="Switch between light and dark mode" title="Light or dark mode"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg></button></header>
 <div id="demo" class="demo" hidden><b>Simulated data.</b> Invented flights, for showing how the page behaves. <span id="demolinks"></span></div>
 <main id="main" hidden>
   <section id="status" class="status" aria-live="polite"></section>

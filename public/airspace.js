@@ -5,8 +5,8 @@
   if (!M) return;
   $('air').hidden = false;
   // What the map shows: its centre and width in degrees. The coastline data covers LIMIT, so the view stays inside it.
-  const LIMIT = [-88.6, 17, -70.8, 29.8], FLAT = Math.cos(23 * Math.PI / 180), HOME = { straits: { x: -81.65, y: 24.45, w: 4.9 }, region: { x: -79.7, y: 23, w: 14.6 } };
-  let home = HOME.straits, V = { ...home }, tips = [], hits = [];
+  const LIMIT = [-88.6, 17, -70.8, 29.8], FLAT = Math.cos(23 * Math.PI / 180), HOME = { x: -79.7, y: 23.4, w: 99 };   // opens fully zoomed out: fit() trims this to the edge of the map
+  let V = { ...HOME }, tips = [], hits = [];
   const shape = () => { const W = Math.max(300, $('map').clientWidth || 340); return [W, Math.round(Math.min(W * .74, 540))]; };
   const fit = () => {
     const [W, h] = shape(), r = h / W * FLAT;                                  // degrees of latitude per degree of width
@@ -90,7 +90,7 @@
     const where = (p) => { if (F && B && inside([p.lon, p.lat], F.ring)) return 'inside the area US airlines are barred from'; const z = zones.find((z) => z.n && inside([p.lon, p.lat], z.ring)); return z ? `within the ${z.name} outline (${z.n.state === 'on' ? 'active' : 'scheduled'})` : ''; };
     const alt = (p) => Number.isFinite(p.alt) ? `${Math.round(p.alt / 100) * 100 >= 1000 ? (Math.round(p.alt / 100) * 100).toLocaleString('en-US') : p.alt} ft` : 'altitude unknown';
     const others = $('others').checked ? O : O.filter((p) => p.kind === 'military'), rank = (p) => p.kind === 'military' ? 2 : shapeOf(p) === 'prop' ? 0 : 1, seenHere = others.filter((p) => p.lon >= x0 && p.lon <= x1 && p.lat >= y0 && p.lat <= y1).sort((a, b) => rank(a) - rank(b));   // small planes underneath, military on top
-    const size = Math.max(.44, Math.min(.92, 1.02 - V.w * .045));
+    const size = Math.max(.44, Math.min(.92, 1.02 - V.w * .045)) * (wide && W < 500 ? .75 : 1);
     // The chosen aircraft's path so far, ending at its live position.
     const live_ = pick && [...(P || []), ...O].find((p) => same(p, pick));
     if (pick && live_) Object.assign(pick, { lat: live_.lat, lon: live_.lon, alt: live_.alt, lost: false }); else if (pick) pick.lost = true;
@@ -217,10 +217,9 @@
     e.preventDefault();
   };
 
-  if (F && (N?.notices || []).some((n) => barring(n, Date.now()))) { home = HOME.region; V = { ...home }; }   // open on the whole barred area
   setInterval(async () => { N = await allNotices().catch(() => N); }, 10 * 60e3);
   $('others').onchange = () => draw(); draw(); setInterval(() => { if (!touch.size) draw(); }, 60e3);
-  $('zin').onclick = () => zoom(.6); $('zout').onclick = () => zoom(1 / .6); $('zhome').onclick = () => { V = { ...home }; draw(); };
+  $('zin').onclick = () => zoom(.6); $('zout').onclick = () => zoom(1 / .6); $('zhome').onclick = () => { V = { ...HOME }; draw(); };
   let w = 0; new ResizeObserver(() => { const n = $('map').clientWidth; if (n && n !== w) { w = n; draw(); } }).observe($('map'));
   for (let i = 0; i < 40 && !S; i++) await new Promise((r) => setTimeout(r, 250));
   if (S) { planes(); setInterval(planes, 30e3); document.addEventListener('visibilitychange', planes); }

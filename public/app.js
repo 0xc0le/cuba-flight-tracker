@@ -37,6 +37,13 @@ async function allNotices() {
 }
 const loadBans = async () => { BANS = (await allNotices()).notices.filter((n) => n.level === 'closed' && n.bars === 'havana'); };
 
+// Follows the device until the visitor picks a side; the choice is remembered in this browser.
+$('theme').onclick = () => {
+  const el = document.documentElement, dark = el.dataset.theme ? el.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches;
+  el.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('theme', el.dataset.theme); } catch {}
+};
+
 async function get(u) { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return r.json(); }
 (async () => {
   try { S = await get(demo ? `demo-${demo === 'halt' ? 'halt' : 'normal'}.json` : 'data/summary.json'); } catch { $('empty').hidden = false; return; }
