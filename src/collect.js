@@ -155,7 +155,8 @@ export async function collect(now = Date.now()) {
 
   const errors = [], missed = [];
   let primaryFailed = false;
-  const every = listEvery(await fs.readFile(new URL('../public/notices.json', import.meta.url), 'utf8').then((t) => JSON.parse(t).notices).catch(() => []), now);
+  const onFile = await Promise.all(['../public/notices.json', '../public/data/notams.json'].map((f) => fs.readFile(new URL(f, import.meta.url), 'utf8').then((t) => JSON.parse(t).notices || []).catch(() => [])));
+  const every = listEvery(onFile.flat(), now);
   for (const [icao, a] of Object.entries(AIRPORTS)) {
     const last = Date.parse(state.coverage[icao]?.through || 0);
     const saving = overPace(state.usage.spent, now);   // ahead of budget: Havana landings only

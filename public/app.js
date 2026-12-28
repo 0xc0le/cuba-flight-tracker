@@ -22,7 +22,20 @@ const ban = (now = Date.now()) => {
   return last && !(L && Date.parse(L.t) > Date.parse(last.start)) ? { ...last, active: false } : null;
 };
 const barred = (r) => ['scheduled', 'due'].includes(r.state) && BANS.some((n) => Date.parse(r.t) >= Date.parse(n.start) && Date.parse(r.t) < Date.parse(n.end));
-const loadBans = async () => { BANS = ((await get('notices.json')).notices || []).filter((n) => n.level === 'closed' && n.bars === 'havana'); };
+// Notices read directly from the notice system, plus any gathered from news reports that it doesn't already cover.
+async function allNotices() {
+  const [news, feed] = await Promise.all(['notices.json', 'data/notams.json'].map((u) => get(u).catch(() => null)));
+  if (!news && !feed?.checked) throw new Error('no notices');
+  const now = Date.now(), T = Date.parse, key = (n) => n.zone || JSON.stringify(n.ring || n.id), next = new Map();
+  for (const n of [...(feed?.notices || [])].sort((a, b) => a.start.localeCompare(b.start))) if (n.bars || !next.has(n.id + key(n)) && T(n.end) > now) next.set(n.bars ? n.id : n.id + key(n), { ...n, direct: true });
+  const direct = [...next.values()];
+  const extra = (news?.notices || []).filter((n) => {
+    const twin = direct.find((d) => d.bars && d.id === n.id); if (twin) { twin.url = n.url; return false; }
+    return !direct.some((d) => !d.standing && n.zone && d.zone === n.zone && T(d.start) < T(n.end) && T(n.start) < T(d.end));
+  });
+  return { checked: feed?.checked || news.checked, news: news?.checked, direct: !!feed?.checked, notices: [...direct, ...extra] };
+}
+const loadBans = async () => { BANS = (await allNotices()).notices.filter((n) => n.level === 'closed' && n.bars === 'havana'); };
 
 async function get(u) { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return r.json(); }
 (async () => {
@@ -43,7 +56,7 @@ function head() {
   const stale = age > 14, key = B?.active ? 'banned' : B && !known ? 'afterban' : stale ? 'stale' : s.level;
   const [name, col, ic] = LEVEL[key] || LEVEL.unknown;
   const src = ['banned', 'afterban'].includes(key) && /^https:/.test(B.url || '') ? ` <a href="${esc(B.url)}">Source</a>` : '';
-  const reason = key === 'banned' ? `The FAA has barred US airlines from Cuban airspace until ${time(B.end)} ET. It can be extended or lifted early. The latest flight data is from ${time(S.asOf)} ET.` : key === 'afterban' ? `The FAA ban on US airlines was due to end ${time(B.end)} ET. No US landing in Havana has been recorded since it began. Check whether it was extended.` : stale ? `The last successful update was ${Math.floor(age)} hours ago, so this page cannot tell whether flights are still operating. Last known status: ${LEVEL[s.level][0].toLowerCase()}.` : s.reason;
+  const reason = key === 'banned' ? `The FAA has barred US airlines from Cuban airspace until ${time(B.end)} ET. It can be extended or lifted early. The latest flight data is from ${time(S.asOf)} ET.` : key === 'afterban' ? `The FAA ban on US airlines ${B.lifted ? 'was lifted by' : B.direct ? 'ended' : 'was due to end'} ${time(B.end)} ET. No US landing in Havana has been recorded since it began.${B.direct ? '' : ' Check whether it was extended.'}` : stale ? `The last successful update was ${Math.floor(age)} hours ago, so this page cannot tell whether flights are still operating. Last known status: ${LEVEL[s.level][0].toLowerCase()}.` : s.reason;
   $('status').style.setProperty('--s', `var(${col})`);
   $('status').innerHTML = `<p class="lvl" style="margin:0">${icon(ic, col)}${name}</p><p>${esc(reason)}${src}</p>` + ((S.missed || S.errors)?.length ? `<p class="sub">${S.missed ? `FlightAware didn’t return data for ${esc(S.missed.join(', '))} in the latest update.` : 'Some smaller airports didn’t load in the latest update.'} The next run tries again.</p>` : '');
   const L = s.lastLanding;

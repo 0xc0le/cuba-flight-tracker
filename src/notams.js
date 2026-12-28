@@ -62,6 +62,9 @@ export function ringIn(text) {
   if (pts.length < 3 || !pts.some(([x, y]) => x >= STRAITS[0] && x <= STRAITS[2] && y >= STRAITS[1] && y <= STRAITS[3])) return null;
   return [...pts, pts[0]];
 }
+// The one closure read automatically: the FAA's own order barring US airlines from the whole Havana region at every altitude, in its set wording.
+// Anything worded differently, or without an end time, still goes to review.
+const BAN = /PROHIBITED FROM OPERATING AT ALL ALTITUDES IN THE HAVANA FLIGHT INFORMATION REGION \(MUFH\)/, BAN_WHO = /APPLIES TO: ALL U\.? ?S\.? AIR CARRIERS/;
 const RESERVED = /\bALT(ITUDE)? RESERVATION\b|\bMIL(ITARY)? OPS\b|\b(ROCKET|MISSILE|LIVE FIR\w*|GUNNERY)\b|\bAIRSPACE\b.*\b(ACT|CLSD)\b/;
 
 export function parseNotams(features, zones, now = Date.now()) {
@@ -81,12 +84,17 @@ export function parseNotams(features, zones, now = Date.now()) {
     const areas = named.length && active ? named.map((zone) => ({ zone })) : ring ? [{ title, ring }] : [];
     const listed = String(n.schedule || ''), intermittent = /^INTERMITTENT,? /i.test(listed);
     if (intermittent) extra.intermittent = true;
+    if (now - Date.parse(start) > 30 * DAY) extra.standing = true;                 // in place for months or years, so not news
     const hours = listed.replace(/^INTERMITTENT,? /i, '') || /\b(?:DLY|DAILY) \d{4}-\d{4}\b/.exec(text)?.[0] || '';
     const windows = areas.length ? windowsOf(start, end, hours, now) : [];
     if (windows) for (const area of areas) for (const w of windows) {
       const key = JSON.stringify([area, w]);
       if (seen.has(key)) continue;                                                 // domestic and international copies repeat
       seen.add(key); notices.push({ id: n.number, ...area, ...w, ...extra });
+    }
+    if (loc === 'KICZ' && end && !n.schedule && BAN.test(text) && BAN_WHO.test(text)) {
+      if (!notices.some((x) => x.id === n.number)) notices.push({ id: n.number, title: 'US airlines barred from Cuban airspace', bars: 'havana', level: 'closed', start, end, altitude: 'all altitudes' });
+      continue;
     }
     const coords = /\d{4,6}N\s?\/?\s?0(79|8[0-5])\d{2}/.test(text) && RESERVED.test(text);
     if (!tfr && (!windows || (!areas.length && (named.length || coords)))) unread.push({ id: n.number, schedule: n.schedule || undefined, text: n.text.slice(0, 900) });
@@ -151,7 +159,13 @@ export async function liveRun(dir, zones, { force = false, ...options } = {}) {
   let out;
   try {
     const { features, counts } = await fetchNotams({ ...options, env: 'production' });
-    out = { checked: iso(Date.now()), tried: iso(Date.now()), counts, ...parseNotams(features, zones) };
+    out = { checked: iso(now), tried: iso(now), counts, ...parseNotams(features, zones, now) };
+    // The service drops notices once they end. Bans are kept for two weeks, and one that vanishes early was lifted (unless the reply looks incomplete).
+    const whole = counts.KICZ > 0 && counts.KICZ >= (old?.counts?.KICZ || 0) / 2;
+    for (const b of (old?.notices || []).filter((n) => n.bars && now - Date.parse(n.end) < 14 * DAY && !out.notices.some((x) => x.id === n.id))) {
+      const over = Date.parse(b.end) <= now;
+      if (over || !whole) out.notices.push(b); else if (Date.parse(b.start) < now) out.notices.push({ ...b, end: iso(now), lifted: true });
+    }
   } catch (e) { out = { ...old, tried: iso(Date.now()), error: e.message }; }
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(file, JSON.stringify(out, null, 1));

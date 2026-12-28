@@ -85,3 +85,20 @@ test('the production run uses its own credentials, keeps the last good list on f
   assert.doesNotMatch(await fs.readFile(path.join(dir, 'notams.json'), 'utf8'), /psecret|tok9|client_id/);
   srv.close();
 });
+const BANTEXT = 'SECURITY ...PROHIBITION AGAINST CERTAIN FLIGHTS\nIN THE HAVANA FLIGHT INFORMATION REGION (MUFH)\nTHOSE PERSONS DESCRIBED IN PARAGRAPH A (APPLICABILITY) ARE PROHIBITED FROM OPERATING AT ALL ALTITUDES IN THE HAVANA FLIGHT INFORMATION REGION (MUFH) DUE TO RISKS. A. APPLICABILITY. THIS NOTAM APPLIES TO: ALL U.S. AIR CARRIERS AND COMMERCIAL OPERATORS';
+const B = (o) => N({ number: 'A0059/26', location: 'KICZ', text: BANTEXT, effectiveStart: '2026-12-28T07:00:00Z', effectiveEnd: '2026-12-28T19:00:00Z', ...o });
+test('the FAA order in its set wording is read as a ban; variations are only set aside', () => {
+  const r = parseNotams([B()], Z, now); assert.equal(r.notices[0].bars, 'havana'); assert.equal(r.notices[0].end, '2026-12-28T19:00:00Z'); assert.equal(r.review.length, 0);
+  for (const o of [{ effectiveEnd: null }, { location: 'MUFH' }, { text: BANTEXT.replace('AT ALL ALTITUDES', 'BELOW FL260') }]) { const x = parseNotams([B(o)], Z, now); assert.equal(x.notices.length, 0); assert.equal(x.review.length, 1); }
+  assert.equal(parseNotams([B({ type: 'C' })], Z, now).notices.length, 0);
+});
+test('a ban that vanishes early counts as lifted, but not when the reply looks incomplete', async () => {
+  const { liveRun } = await import('../src/notams.js'); let list; const t = Date.now(), at = (h) => new Date(t + h * 36e5).toISOString();
+  const srv = http.createServer((q, r) => r.end(q.url === '/v1/auth/token' ? '{"access_token":"t"}' : JSON.stringify({ data: { geojson: q.url.endsWith('=ZMA') ? [N({ effectiveEnd: '2099-01-01T00:00:00Z' })] : q.url.endsWith('=KICZ') ? list : [] } })));
+  await new Promise((r) => srv.listen(0, r)); Object.assign(process.env, { FAA_PROD_CLIENT_ID: 'pid', FAA_PROD_CLIENT_SECRET: 'psecret' });
+  const o = { base: `http://localhost:${srv.address().port}`, spacing: 0, force: true }, dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ban-')), other = N({ location: 'KICZ', text: 'OTHER' }), bans = (x) => x.notices.filter((n) => n.bars);
+  list = [B({ effectiveStart: at(-3), effectiveEnd: at(5) }), other, other, other]; assert.equal(bans(await liveRun(dir, Z, o))[0].lifted, undefined);
+  list = []; assert.equal(bans(await liveRun(dir, Z, o))[0].lifted, undefined);
+  list = [other, other, other]; const x = bans(await liveRun(dir, Z, o)); assert.equal(x.length, 1); assert.equal(x[0].lifted, true); assert.ok(Date.parse(x[0].end) <= Date.now());
+  srv.close();
+});
