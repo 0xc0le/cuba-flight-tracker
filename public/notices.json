@@ -1,6 +1,6 @@
 {
   "_help": "Updated by a scheduled check of news reports. 'checked' is when you last looked for new notices. level is 'warning' or 'closed' (closed = airlines are barred). Use a zone name from map.json, or give 'ring' as [[lon,lat],...]. Times are UTC.",
-  "checked": "2026-12-28T00:53:48Z",
+  "checked": "2026-12-28T06:54:25Z",
   "notices": [
     {
       "id": "12/873",
@@ -28,6 +28,26 @@
       "end": "2026-12-28T11:59:00Z",
       "altitude": "5,000 to about 35,000 ft",
       "url": "https://tafs.uz/en/2026/12/27/us-activated-military-zone-w-174c-in-the-florida-straits-for-the-third-night-in-a-row"
+    },
+    {
+      "id": "A4912/26",
+      "title": "Cuban airspace reservation near Guantánamo",
+      "ring": [[-75.083, 20.067], [-75.05, 20.067], [-75.05, 20.05], [-75.067, 20.033]],
+      "level": "warning",
+      "start": "2026-12-28T12:00:00Z",
+      "end": "2026-12-28T16:00:00Z",
+      "altitude": "surface to 10,000 ft",
+      "url": "https://cubanosporelmundo.com/notam-espacio-aereo-en-guantanamo-base-naval/"
+    },
+    {
+      "id": "A4912/26",
+      "title": "Cuban airspace reservation near Guantánamo",
+      "ring": [[-75.083, 20.067], [-75.05, 20.067], [-75.05, 20.05], [-75.067, 20.033]],
+      "level": "warning",
+      "start": "2026-12-28T18:00:00Z",
+      "end": "2026-12-28T22:00:00Z",
+      "altitude": "surface to 10,000 ft",
+      "url": "https://cubanosporelmundo.com/notam-espacio-aereo-en-guantanamo-base-naval/"
     }
   ]
 }
