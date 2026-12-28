@@ -1,7 +1,9 @@
-// Relay: airline positions near Florida and Cuba, for the flight tracker page.
+// 1. Relay: airline positions near Florida and Cuba, for the flight tracker page.
+// 2. Timer: starts the tracker's hourly update on GitHub. Needs a cron trigger (5 * * * *) and a secret named GITHUB_TOKEN.
 const FEED = "https://api.adsb.lol/v2/point/25.4/-81.8/200";
 const SITE = "https://0xc0le.github.io";
 const AIRLINES = /^(AAL|ENY|RPA|JIA|PDT|DAL|EDV|SWA|JBU|UAL)\d/;
+const START = "https://api.github.com/repos/0xc0le/cuba-flight-tracker/actions/workflows/track.yml/dispatches";
 let saved = null, savedAt = 0;
 
 export default {
@@ -23,5 +25,17 @@ export default {
       }
     }
     return new Response(saved, { headers });
+  },
+  // Runs only on the timer. Visitors to the Worker's address cannot start an update.
+  async scheduled(event, env) {
+    if (!env.GITHUB_TOKEN) throw new Error("The GITHUB_TOKEN secret is not set");
+    const r = await fetch(START, {
+      method: "POST",
+      headers: { authorization: "Bearer " + env.GITHUB_TOKEN.trim(), accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "cuba-flight-tracker" },
+      body: JSON.stringify({ ref: "main" }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!r.ok) throw new Error("GitHub refused to start the update: HTTP " + r.status);
+    console.log("Update started");
   },
 };
