@@ -1,6 +1,6 @@
 {
   "_help": "Updated by a scheduled check of news reports. 'checked' is when you last looked for new notices. level is 'warning' or 'closed' (closed = airlines are barred). Use a zone name from map.json, or give 'ring' as [[lon,lat],...]. Times are UTC.",
-  "checked": "2026-12-28T00:10:00Z",
+  "checked": "2026-12-28T00:53:48Z",
   "notices": [
     {
       "id": "12/873",
