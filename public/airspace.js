@@ -33,9 +33,9 @@
     clearTimeout(retry); if (document.hidden) return;
     try {
       // The relay itself refuses to send positions over 3 minutes old, so the visitor's clock doesn't matter here.
-      const c = new AbortController(), t = setTimeout(() => c.abort(), 15000), res = await fetch(RELAY, { signal: c.signal, cache: 'no-store' }).catch((e) => { throw c.signal.aborted ? 'the feed took too long to answer' : navigator.onLine === false ? 'this device is offline' : 'the browser could not reach the feed, which can mean an ad blocker or privacy setting is blocking it'; });
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 28000), res = await fetch(RELAY, { signal: c.signal, cache: 'no-store' }).catch((e) => { throw c.signal.aborted ? 'the feed took too long to answer' : navigator.onLine === false ? 'this device is offline' : 'the browser could not reach the feed, which can mean an ad blocker or privacy setting is blocking it'; });
       const d = await res.json().catch(() => null); clearTimeout(t);
-      if (!Array.isArray(d?.planes)) throw res.status === 429 ? 'the daily limit has been reached' : `the feed answered with error ${res.status}`;
+      if (!Array.isArray(d?.planes)) throw res.status === 429 ? 'the daily limit has been reached' : `the feed answered with error ${res.status}${d?.detail ? ` (adsb.lol: ${d.detail})` : ''}`;
       const mine = new Map(S.board.map((r) => [callsign(r.ident), r.ident]));
       P = d.planes.filter((p) => mine.has(p.id) && Number.isFinite(p.lat) && Number.isFinite(p.lon) && !(p.age > 120)).map((p) => ({ ...p, ident: mine.get(p.id) }));
       src = d.source || ''; full = !d.partial && d.planes.some((p) => p.kind);

@@ -10,7 +10,8 @@ const EVERY = 60000;                                                  // each re
 const SITE = "https://0xc0le.github.io";
 const START = "https://api.github.com/repos/0xc0le/cuba-flight-tracker/actions/workflows/track.yml/dispatches";
 const AGENT = { "user-agent": "cuba-flight-tracker (https://0xc0le.github.io/cuba-flight-tracker/)" };
-let saved = null, savedAt = 0, busy = null, resumeAt = 0, keyRefused = 0, lastReply = "none yet", mil = [], milAt = 0;
+let saved = null, savedAt = 0, busy = null, resumeAt = 0, keyRefused = 0, mil = [], milAt = 0;
+const last = AREAS.map(() => ({ reply: "none yet", at: 0, data: null })), PATIENCE = 25000;   // adsb.lol can take many seconds when busy
 
 // Asks adsb.lol with the key. If the key itself is refused, carries on without it for 10 minutes.
 async function ask(url, env, cf, ms) {
@@ -25,60 +26,77 @@ async function ask(url, env, cf, ms) {
 async function military(env) {
   if (Date.now() - milAt < 110000) return;
   milAt = Date.now();
-  const r = await ask("https://api.adsb.lol/v2/mil", env, { cacheTtlByStatus: { "200-299": 55, "300-599": 0 }, cacheEverything: true }, 8000);
+  const r = await ask("https://api.adsb.lol/v2/mil", env, { cacheTtlByStatus: { "200-299": 55, "300-599": 0 }, cacheEverything: true }, PATIENCE);
   if (!r.ok) return;
   const list = (await r.json()).ac;
   if (Array.isArray(list)) mil = list.map((a) => a.lat == null && a.lastPosition ? { ...a, ...a.lastPosition } : a)
     .filter((a) => a.lon > EDGE[0] && a.lat > EDGE[1] && a.lon < EDGE[2] && a.lat < EDGE[3]).map((a) => ({ ...a, dbFlags: (a.dbFlags || 0) | 1, at: Date.now() - (a.seen_pos || 0) * 1000 }));
 }
 
-async function area([lat, lon], env) {
-  let r;
-  try { r = await ask(`https://api.adsb.lol/v2/point/${lat}/${lon}/250`, env, { cacheTtlByStatus: { "200-299": 55, "300-599": 0 }, cacheEverything: true }, 8000); }
-  catch (e) { lastReply = "no answer (" + e.name + ")"; throw e; }
-  lastReply = "HTTP " + r.status;
+async function area([lat, lon], env, mem) {
+  const t0 = Date.now(), took = () => ` in ${((Date.now() - t0) / 1000).toFixed(1)} s`;
+  let r, d;
+  try { r = await ask(`https://api.adsb.lol/v2/point/${lat}/${lon}/250`, env, { cacheTtlByStatus: { "200-299": 55, "300-599": 0 }, cacheEverything: true }, PATIENCE); }
+  catch (e) { mem.reply = "no answer (" + e.name + ")" + took(); throw e; }
+  mem.reply = "HTTP " + r.status + took();
   if (r.status === 429) resumeAt = Date.now() + Math.min(Math.max(Number(r.headers.get("retry-after")) || 0, 120), 900) * 1000;
   if (!r.ok) throw new Error("feed " + r.status);
-  const d = await r.json();
-  if (!Array.isArray(d.ac)) throw new Error("unexpected reply");
-  return d;
+  try { d = await r.json(); } catch (e) { mem.reply += ", reply cut off (" + e.name + ")"; throw e; }
+  mem.reply = "HTTP " + r.status + took();
+  if (!Array.isArray(d.ac)) { mem.reply += ", unexpected reply"; throw new Error("unexpected reply"); }
+  mem.data = d; mem.at = Date.now();
 }
 
-async function refresh(env) {
+async function refresh(env, ready) {
   if (Date.now() < resumeAt) throw new Error("resting");              // told to slow down, so wait
-  const [got] = await Promise.all([Promise.allSettled(AREAS.map((a) => area(a, env))), military(env).catch(() => {})]);
-  const ok = got.filter((g) => g.status === "fulfilled").map((g) => g.value);
-  if (!ok.length) throw new Error("no feed");
+  const areas = AREAS.map((a, i) => area(a, env, last[i])), all = Promise.allSettled([...areas, military(env)]);
+  let done = false; all.then(() => { done = true; });
+  await Promise.any(areas).catch(() => { throw new Error("no feed"); });
+  await Promise.race([all, new Promise((r) => setTimeout(r, 3000))]);  // one slow circle must not hold up the rest
+  build(); ready();
+  if (!done) { await all; build(); }
+}
+
+// Puts together the newest reply for each circle, using the one before it for up to 2 minutes if a circle is late.
+function build() {
+  const now = Date.now(), ok = last.filter((m) => m.data && now - m.at < 120000).map((m) => ({ ...m.data, late: (now - m.at) / 1000 }));
+  if (!ok.length) return;
   const seen = new Map();
-  for (const d of ok) for (const a of d.ac) if (!seen.has(a.hex) || (a.seen_pos ?? 99) < (seen.get(a.hex).seen_pos ?? 99)) seen.set(a.hex, a);
+  for (const d of ok) for (const x of d.ac) { const a = d.late > 5 && x.seen_pos != null ? { ...x, seen_pos: x.seen_pos + d.late } : x; if (!seen.has(a.hex) || (a.seen_pos ?? 99) < (seen.get(a.hex).seen_pos ?? 99)) seen.set(a.hex, a); }
   for (const a of mil) { const age = (Date.now() - a.at) / 1000; if (age < 600 && !(seen.get(a.hex)?.seen_pos <= age)) seen.set(a.hex, { ...a, seen_pos: Math.round(age) }); }
   const planes = [];
   for (const a of seen.values()) {
     const flags = a.dbFlags || 0, call = (a.flight || "").trim(), airline = /^[A-Z]{3}\d/.test(call);
-    if (a.lat == null || a.lon == null || a.alt_baro === "ground" || a.seen_pos > (flags & 1 ? 600 : 60)) continue;
+    if (a.lat == null || a.lon == null || a.alt_baro === "ground" || a.seen_pos > (flags & 1 ? 600 : 120)) continue;
     if (flags & 12 && !airline && !(flags & 1)) continue;                             // the owner has asked trackers not to show it
     // Private aircraft are sent without a name or an ID, so the page cannot look up who they are or where they have been.
     const kind = flags & 1 ? "military" : airline ? "airline" : "private";
     planes.push({ id: kind === "airline" ? call : "", hex: kind !== "private" && /^[0-9a-f]{6}$/.test(a.hex) ? a.hex : "", kind, type: a.t || "", lat: a.lat, lon: a.lon, alt: a.alt_baro, speed: a.gs, track: a.track, age: a.seen_pos });
   }
-  saved = JSON.stringify({ time: new Date(ok[0].now || Date.now()).toISOString(), source: "adsb.lol", partial: ok.length < AREAS.length, planes });
-  savedAt = Date.now();
+  saved = JSON.stringify({ time: new Date(Math.max(...ok.map((d) => d.now || 0)) || now).toISOString(), source: "adsb.lol", partial: ok.length < AREAS.length, planes });
+  savedAt = now;
 }
-const update = (env) => busy || (busy = refresh(env).finally(() => { busy = null; }));
+// first: positions are ready to send. done: the slower replies are in too.
+function update(env) {
+  if (busy) return busy;
+  let ready; const early = new Promise((r) => { ready = r; }), done = refresh(env, ready).finally(() => { busy = null; });
+  done.catch(() => {});
+  return busy = { done, first: Promise.race([early, done]) };
+}
 
 export default {
   async fetch(request, env, ctx) {
     const headers = { "content-type": "application/json", "access-control-allow-origin": SITE, "cache-control": "public, max-age=15" };
-    const fail = (status, error) => new Response(JSON.stringify({ error }), { status, headers: { ...headers, "cache-control": "no-store" } });
+    const fail = (status, error, detail) => new Response(JSON.stringify({ error, detail }), { status, headers: { ...headers, "cache-control": "no-store" } });
     if (request.method !== "GET") return new Response("{}", { status: 405, headers });
 
     // Setup check: says what works, never what the keys are.
     const query = new URL(request.url).searchParams;
     if (query.has("status")) {
-      await update(env).catch(() => {});
+      await update(env).done.catch(() => {});
       const g = env?.GITHUB_TOKEN ? await fetch(START.replace("/dispatches", ""), { headers: { ...AGENT, authorization: "Bearer " + env.GITHUB_TOKEN.trim(), accept: "application/vnd.github+json" }, cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(8000) }).then((r) => "HTTP " + r.status, () => "no answer") : "not set";
       return new Response(JSON.stringify({
-        version: 6, adsbKey: !env?.ADSBLOL_KEY ? "not set" : keyRefused ? "refused by adsb.lol" : "set", positions: lastReply, militaryOnMap: mil.length, resting: Date.now() < resumeAt,
+        version: 7, adsbKey: !env?.ADSBLOL_KEY ? "not set" : keyRefused ? "refused by adsb.lol" : "set", positions: last.map((m) => m.reply), militaryOnMap: mil.length, resting: Date.now() < resumeAt,
         positionsAge: savedAt ? Math.round((Date.now() - savedAt) / 1000) + " s" : "none", githubKey: g === "HTTP 200" ? "accepted" : g,
       }, null, 1), { headers: { ...headers, "cache-control": "no-store" } });
     }
@@ -99,8 +117,9 @@ export default {
 
     const age = Date.now() - savedAt;
     if (saved && age < EVERY) return new Response(saved, { headers });
-    if (saved && age < 150000) { ctx.waitUntil(update(env).catch(() => {})); return new Response(saved, { headers }); }
-    try { await update(env); } catch (e) { if (!saved || Date.now() - savedAt > 180000) return fail(Date.now() < resumeAt ? 429 : 502, "Live positions unavailable"); }
+    if (saved && age < 150000) { ctx?.waitUntil(update(env).done.catch(() => {})); return new Response(saved, { headers }); }
+    const job = update(env); ctx?.waitUntil(job.done.catch(() => {}));      // finishes even if the visitor leaves, so the next one is quick
+    try { await job.first; } catch (e) { if (!saved || Date.now() - savedAt > 180000) return fail(Date.now() < resumeAt ? 429 : 502, "Live positions unavailable", last.map((m) => m.reply).join("; ")); }
     return new Response(saved, { headers });
   },
 

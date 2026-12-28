@@ -31,7 +31,7 @@ test('a refused key falls back, and the setup check gives nothing away', async (
   globalThis.fetch = async (u, o) => { seen.push([String(u), o.method || 'GET', o.headers['x-api-key']]); return String(u).includes('github') ? new Response('{}') : o.headers['x-api-key'] ? new Response('', { status: 401 }) : Response.json({ now: Date.now(), ac: [{ hex: 'aaaaaa', flight: 'AAL1', lat: 25, lon: -81, alt_baro: 9000 }] }); };
   try {
     const text = await (await w.fetch(new Request('https://x/?status'), env)).text(), d = JSON.parse(text);
-    assert.equal(d.adsbKey, 'refused by adsb.lol'); assert.equal(d.positions, 'HTTP 200'); assert.equal(d.githubKey, 'accepted'); assert.doesNotMatch(text, /badkey|ghsecret/);
+    assert.equal(d.adsbKey, 'refused by adsb.lol'); assert.match(d.positions[0], /^HTTP 200 in/); assert.equal(d.githubKey, 'accepted'); assert.doesNotMatch(text, /badkey|ghsecret/);
     assert.ok(seen.every(([, m]) => m === 'GET')); assert.equal(JSON.parse(await (await w.fetch(new Request('https://x/'), env)).text()).planes.length, 1);
   } finally { globalThis.fetch = real; }
 });
@@ -39,4 +39,20 @@ test('military aircraft beyond the circles are added, and ones on the far side o
   const w = (await import('../relay/worker.js?mil')).default, real = globalThis.fetch;
   globalThis.fetch = async (u) => Response.json({ now: Date.now(), ac: String(u).endsWith('/mil') ? [{ hex: 'ae1111', lat: 18.6, lon: -72.5, alt_baro: 24000, seen_pos: 2 }, { hex: 'ae2222', lat: 50, lon: 8, alt_baro: 24000 }, { hex: 'ae3333', dbFlags: 9, alt_baro: 30000, lastPosition: { lat: 22, lon: -74, seen_pos: 240 } }, { hex: 'ae4444', alt_baro: 30000, lastPosition: { lat: 22, lon: -74, seen_pos: 900 } }] : [{ hex: 'c1', flight: 'AAL1', lat: 25, lon: -81, alt_baro: 9000 }] });
   try { const p = JSON.parse(await (await w.fetch(new Request('https://x/'), {})).text()).planes; assert.deepEqual(p.map((a) => [a.hex, a.kind, a.age]), [['', 'airline', undefined], ['ae1111', 'military', 2], ['ae3333', 'military', 240]]); } finally { globalThis.fetch = real; }
+});
+test('slow or half-failed replies still give planes, and a total failure says why', async () => {
+  const real = globalThis.fetch, plane = (hex, lat) => Response.json({ now: Date.now(), ac: [{ hex, flight: 'AAL1', lat, lon: -81, alt_baro: 9000, seen_pos: 1 }] }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const get = async (w) => { const r = await w.fetch(new Request('https://x/'), {}, { waitUntil() {} }); return [r.status, JSON.parse(await r.text())]; };
+  try {
+    let w = (await import('../relay/worker.js?slow')).default;            // one circle quick, the other takes 5 seconds
+    globalThis.fetch = async (u) => { u = String(u); if (u.endsWith('/mil')) return Response.json({ ac: [] }); if (u.includes('/24.5/')) return plane('aa0001', 25); await wait(5000); return plane('aa0002', 21); };
+    const t = Date.now(); let [s, d] = await get(w); assert.equal(s, 200); assert.equal(d.planes.length, 1); assert.equal(d.partial, true); assert.ok(Date.now() - t < 4500);
+    await wait(2600); [s, d] = await get(w); assert.equal(d.planes.length, 2); assert.equal(d.partial, false);
+    w = (await import('../relay/worker.js?half')).default;                // one circle refused
+    globalThis.fetch = async (u) => String(u).includes('/24.5/') ? new Response('', { status: 503 }) : String(u).endsWith('/mil') ? Response.json({ ac: [] }) : plane('aa0002', 21);
+    [s, d] = await get(w); assert.equal(s, 200); assert.equal(d.planes.length, 1);
+    w = (await import('../relay/worker.js?none')).default;
+    globalThis.fetch = async () => new Response('', { status: 503 });
+    [s, d] = await get(w); assert.equal(s, 502); assert.match(d.detail, /^HTTP 503 in .*; HTTP 503 in/);
+  } finally { globalThis.fetch = real; }
 });
