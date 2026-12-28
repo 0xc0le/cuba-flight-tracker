@@ -21,6 +21,14 @@ export const CARRIERS = {
   UAL: 'United',
 };
 
+// Names for non-US passenger airlines seen in Havana. Unknown codes are shown as they are.
+export const FOREIGN = {
+  CMP: 'Copa', VIV: 'Viva', RPB: 'Wingo', AMX: 'Aeroméxico', SHH: 'Sky High', AEA: 'Air Europa', CCA: 'Air China', BWA: 'Caribbean Airlines',
+  IWY: 'interCaribbean', BHS: 'Bahamasair', NOS: 'Neos', IBE: 'Iberia', WFL: 'World2Fly', THY: 'Turkish Airlines', CFG: 'Condor', AVA: 'Avianca',
+  ACA: 'Air Canada', SWG: 'Sunwing', TSC: 'Air Transat', WJA: 'WestJet', CUB: 'Cubana', AFR: 'Air France', TPU: 'Avianca Perú', VOI: 'Volaris', CVA: 'Conviasa', EVE: 'Iberojet',
+};
+export const CARGO = ['CJT', 'FDX', 'UPS', 'GTI', 'DHK', 'MAA', 'TPA', 'ABX'];
+
 // ICAO codes beginning with K are the contiguous 48 states + DC.
 // Alaska/Hawaii (P...) and Puerto Rico (TJ...) are therefore excluded.
 export const isConus = (icao) => /^K[A-Z0-9]{3}$/.test(icao || '');

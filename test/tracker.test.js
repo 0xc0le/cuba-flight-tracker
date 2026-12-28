@@ -21,6 +21,11 @@ test('halted, and says when other countries still land', () => { const s = level
 test('ceased keeps its baseline', () => { const s = level(daily(8, 29, 12)); assert.equal(s.level, 'ceased'); assert.equal(s.baseline, 8); });
 test('a collection gap never reads as a halt', () => assert.equal(level(daily(8, 29, 3), cov({ gaps: [[iso(now - 2 * D), iso(now - 1 * D)]] })).level, 'unknown'));
 test('charters, foreign and Puerto Rico flights are not regular CONUS service', () => { const s = level([...daily(8, 29, 4), F(now - H, { op: 'WAL', o: 'KIAH' }), F(now - H, { o: 'TJSJ' })]); assert.equal(s.level, 'ceased'); assert.equal(s.other24, 1); });
+test('foreign airlines: weekly carriers are not called stopped early, cargo is left out', () => {
+  const at = (days, op) => days.map((d) => F(now - d * D - H, { op, o: 'LEMD', oi: 'MAD' }));
+  const r = Object.fromEntries(analyze({ flights: [...at([28, 21, 14, 7], 'AEA'), ...at([12, 11, 10, 9], 'CMP'), ...at([3], 'NOS'), ...at([2, 1], 'CJT')], coverage: cov(), now }).foreign.map((x) => [x.airline, x.state]));
+  assert.deepEqual(r, { 'Air Europa': 'flying', Copa: 'stopped', Neos: 'once' });
+});
 test('partial days are not complete', () => { const c = cov().MUHA; assert.equal(dayCovered('2026-06-20', c), false); assert.equal(dayCovered('2026-06-19', c), true); });
 test('no data', () => assert.equal(analyze({ flights: [], coverage: {}, now }).status.level, 'unknown'));
 

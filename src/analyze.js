@@ -1,5 +1,5 @@
 // Pure functions: stored flights + coverage in, dashboard summary out.
-import { AIRPORTS, CARRIERS, RULES, TIME_ZONE, isConus } from './config.js';
+import { AIRPORTS, CARGO, CARRIERS, FOREIGN, RULES, TIME_ZONE, isConus } from './config.js';
 
 const H = 3600e3, D = 24 * H;
 const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -93,6 +93,28 @@ function havanaStatus(landed, daily, cov) {
   return { ...out, level: 'normal', reason: `${out.last24} regular US arrivals in the last 24 hours, against ${baseline} on a typical day.` };
 }
 
+// flying, quiet (overdue), stopped, or unclear when that period wasn't fully watched
+function serviceState(ts, asOf, cov, slack = 1) {
+  const last = ts.at(-1), usual = median(ts.slice(1).map((t, i) => t - ts[i])) || D, quiet = asOf - last;
+  if (quiet > Math.max(RULES.ceasedHours * H, 3 * usual)) return spanCovered(last, asOf, cov) ? 'stopped' : 'unclear';
+  return quiet > slack * Math.max(24 * H, 1.5 * usual) ? 'quiet' : 'flying';
+}
+
+// Non-US passenger airlines into Havana. An airline seen only once gets no verdict.
+function foreignAirlines(landed, cov) {
+  if (!cov?.through) return [];
+  const asOf = Date.parse(cov.through), by = new Map();
+  for (const f of landed) if (f.d === 'MUHA' && kindOf(f) === 'foreign' && !CARGO.includes(f.op)) by.set(f.op, [...(by.get(f.op) || []), f]);
+  return [...by].map(([op, fs]) => {
+    const ts = fs.map((f) => Date.parse(f.on)).sort((a, b) => a - b);
+    return {
+      airline: FOREIGN[op] || op, from: [...new Set(fs.map((f) => f.oi || f.o))].sort(), last: new Date(ts.at(-1)).toISOString(),
+      week: spanCovered(asOf - 7 * D, asOf, cov) ? ts.filter((t) => t > asOf - 7 * D).length : null,
+      state: ts.length < 2 ? 'once' : serviceState(ts, asOf, cov, 2),
+    };
+  }).sort((a, b) => (b.week || 0) - (a.week || 0) || b.last.localeCompare(a.last));
+}
+
 function routes(landed, coverage) {
   const by = new Map();
   for (const f of landed) {
@@ -105,17 +127,15 @@ function routes(landed, coverage) {
     const [carrier, o, d] = k.split('|');
     const cov = coverage[d], asOf = Date.parse(cov.through);
     const ts = fs.map((f) => Date.parse(f.on)).sort((a, b) => a - b);
-    const last = ts.at(-1), gaps = ts.slice(1).map((t, i) => t - ts[i]);
-    const limit = Math.max(RULES.ceasedHours * H, 3 * (median(gaps) || D));
+    const last = ts.at(-1);
     const count = (a, b) => ts.filter((t) => t > asOf - a && t <= asOf - b).length;
     // Counts are only reported for windows that were actually watched.
     const seen = (days) => spanCovered(asOf - days * D, asOf, cov);
-    const quiet = asOf - last;
     return {
       carrier, from: fs[0].oi || o.slice(1), to: AIRPORTS[d]?.iata || d, city: AIRPORTS[d]?.city || d,
       last: new Date(last).toISOString(), asOf: cov.through,
       week: seen(7) ? count(7 * D, 0) : null, prevWeek: seen(14) ? count(14 * D, 7 * D) : null,
-      state: quiet > limit ? (spanCovered(last, asOf, cov) ? 'stopped' : 'unclear') : quiet > Math.max(24 * H, 1.5 * (median(gaps) || D)) ? 'quiet' : 'flying',
+      state: serviceState(ts, asOf, cov),
     };
   }).sort((a, b) => (b.to === 'HAV') - (a.to === 'HAV') || (b.week || 0) - (a.week || 0));
 }
@@ -151,7 +171,7 @@ export function analyze({ flights, coverage, now = Date.now(), demo = false }) {
   return {
     demo, generated: new Date(now).toISOString(), asOf, timeZone: TIME_ZONE,
     status: { ...havanaStatus(landed, havana, coverage.MUHA), next24: upcoming.length },
-    daily: { havana, all }, routes: routes(landed, coverage), board: b,
+    daily: { havana, all }, routes: routes(landed, coverage), foreign: foreignAirlines(landed, coverage.MUHA), board: b,
   };
 }
 

@@ -84,7 +84,7 @@ function charts() {
   $('legend').innerHTML = used.map((c) => `<span><i style="background:var(${COLORS[c]})"></i>${c}</span>`).join('') + (anyGap ? '<span><i class="hatch"></i>Partial or no data</span>' : '');
   if (!data.length) { $('bars').innerHTML = $('lines').innerHTML = '<p class="none">No days recorded yet.</p>'; return; }
   const F = frame($('bars'), data, Math.max(1, ...data.map((r) => r.total)), 250, `Daily regular US landings, ${here}. Values are in the table below.`);
-  const bw = Math.min(24, Math.max(2, F.band - 2)), evs = [];
+  const bw = Math.min(24, Math.max(2, F.band - 2));
   let b = F.open + `<defs><pattern id="h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="var(--axis)" stroke-width="1.5"/></pattern></defs>` + F.g;
   data.forEach((r, i) => {
     const X = F.x(i) - bw / 2;
@@ -95,12 +95,11 @@ function charts() {
       b += `<path d="M${X} ${y1 + hh}V${y1 + q}Q${X} ${y1} ${X + q} ${y1}H${X + bw - q}Q${X + bw} ${y1} ${X + bw} ${y1 + q}V${y1 + hh}Z" fill="var(${COLORS[c]})"/>`;
     });
     if (r.complete && !r.total) b += `<text x="${F.x(i)}" y="${F.y(0) - 5}" text-anchor="middle" style="fill:var(--ink);font-weight:600">0</text>`;
-    const e = EV.filter((e) => e.date === r.day);
-    if (e.length) { evs.push(...e); const n = evs.length; b += `<circle cx="${F.x(i)}" cy="10" r="9" fill="var(--ink)"/><text x="${F.x(i)}" y="14" text-anchor="middle" style="fill:var(--page);font-weight:600">${n}</text>`; }
+    if (EV.some((e) => e.date === r.day)) b += `<path d="M${F.x(i)} 5l5 5-5 5-5-5z" fill="var(--ink)"/>`;
   });
   $('bars').innerHTML = b + `<rect class="cur" y="${F.T}" width="${F.band}" height="${F.h - F.B - F.T}" fill="var(--ink)" opacity="0"/></svg>`;
-  $('events').innerHTML = evs.map((e, i) => `<li><b>${i + 1}. ${dlabel(e.date)}: ${esc(e.label)}.</b> <span>${esc(e.detail)} ${/^https:/.test(e.url || '') ? `<a href="${esc(e.url)}">Source</a>` : ''}</span></li>`).join('');
-  hover($('bars'), data, F, (r) => `<b>${dlabel(r.day, { weekday: 'short', month: 'short', day: 'numeric' })}</b>${r.complete ? '' : ' (partial data)'}<br>` + (used.filter((c) => r.regular[c]).map((c) => `${c}: ${r.regular[c]}<br>`).join('')) + `Regular US total: ${r.total}` + (r.other ? `<br>Charter or cargo: ${r.other}` : ''));
+  $('legend').innerHTML += data.some((r) => EV.some((e) => e.date === r.day)) ? '<span><i class="dia"></i>Event, see timeline</span>' : '';
+  hover($('bars'), data, F, (r) => `<b>${dlabel(r.day, { weekday: 'short', month: 'short', day: 'numeric' })}</b>${r.complete ? '' : ' (partial data)'}<br>` + (used.filter((c) => r.regular[c]).map((c) => `${c}: ${r.regular[c]}<br>`).join('')) + `Regular US total: ${r.total}` + (r.other ? `<br>Charter or cargo: ${r.other}` : '') + EV.filter((e) => e.date === r.day).map((e) => `<br>◆ ${esc(e.label)}`).join(''));
 
   const pts = data.filter((r) => r.avg7 != null);
   $('legend2').innerHTML = `<span><i style="background:var(--c1)"></i>Regular US</span><span><i style="background:var(--ink2)"></i>Other countries</span>`;
@@ -129,13 +128,14 @@ function hover(el, data, F, html) {
 }
 addEventListener('scroll', () => { $('tip').hidden = true; }, { passive: true });
 
-const ST = { flying: ['ok', '--good', 'Flying'], stopped: ['stop', '--critical', 'Stopped'], unclear: ['q', '--ink2', 'Unclear'], quiet: ['down', '--warning', 'Overdue'], landed: ['ok', '--good', 'Landed'], cancelled: ['stop', '--critical', 'Cancelled'], 'no arrival': ['q', '--ink2', 'No arrival'], scheduled: ['', '', 'Scheduled'], due: ['', '', 'Due'], 'en route': ['', '', 'En route'] };
+const ST = { flying: ['ok', '--good', 'Flying'], stopped: ['stop', '--critical', 'Stopped'], unclear: ['q', '--ink2', 'Unclear'], once: ['q', '--ink2', 'Seen once'], quiet: ['down', '--warning', 'Overdue'], landed: ['ok', '--good', 'Landed'], cancelled: ['stop', '--critical', 'Cancelled'], 'no arrival': ['q', '--ink2', 'No arrival'], scheduled: ['', '', 'Scheduled'], due: ['', '', 'Due'], 'en route': ['', '', 'En route'] };
 const st = (k) => { const [i, c, t] = ST[k]; return `<span class="st">${i ? icon(i, c) : ''}${t}</span>`; };
 // Board flight number -> FlightAware live page, which uses three-letter airline codes.
 const ICAO = { AA: 'AAL', DL: 'DAL', WN: 'SWA', B6: 'JBU', UA: 'UAL' };
 const live = (id) => { const m = /^([A-Z][A-Z0-9])(\d+)$/.exec(id || ''); return m && ICAO[m[1]] ? `<a href="https://www.flightaware.com/live/flight/${ICAO[m[1]]}${m[2]}" target="_blank" rel="noopener">${esc(id)}</a>` : esc(id); };
 function tables() {
   $('routes').innerHTML = S.routes.length ? `<thead><tr><th>Route</th><th>Airline</th><th>Status</th><th class="n">Past 7 days</th><th class="n">7 before</th><th>Last landing</th></tr></thead><tbody>` + S.routes.map((r) => `<tr><td>${esc(r.from)}–${esc(r.to)}</td><td>${esc(r.carrier)}</td><td>${st(r.state)}</td><td class="n">${r.week ?? '–'}</td><td class="n">${r.prevWeek ?? '–'}</td><td>${time(r.last, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td></tr>`).join('') + '</tbody>' : '<tbody><tr><td>No regular US routes on record yet.</td></tr></tbody>';
+  $('foreign').innerHTML = S.foreign?.length ? `<thead><tr><th>Airline</th><th>Status</th><th class="n">Past 7 days</th><th>Last landing</th><th>From</th></tr></thead><tbody>` + S.foreign.map((r) => `<tr><td>${esc(r.airline)}</td><td>${st(r.state)}</td><td class="n">${r.week ?? '–'}</td><td>${time(r.last, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td><td>${r.from.map(esc).join(', ')}</td></tr>`).join('') + '</tbody>' : '<tbody><tr><td>None on record yet.</td></tr></tbody>';
   $('board').innerHTML = S.board.length ? `<thead><tr><th>Arrival</th><th>Flight</th><th>From</th><th>Status</th></tr></thead><tbody>` + S.board.map((r) => `<tr><td>${time(r.t, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</td><td>${S.demo ? esc(r.ident) : live(r.ident)}</td><td>${esc(r.from)}</td><td>${st(r.state)}</td></tr>`).join('') + '</tbody>' : '<tbody><tr><td>No flights listed in this window.</td></tr></tbody>';
   const cs = Object.keys(COLORS).filter((c) => S.daily.havana.some((r) => r.regular[c]));
   $('daily').innerHTML = `<thead><tr><th>Havana</th>${cs.map((c) => `<th class="n">${c}</th>`).join('')}<th class="n">Total</th><th class="n">Charter, cargo</th><th class="n">Other countries</th><th class="n">7-day avg</th></tr></thead><tbody>` + [...S.daily.havana].reverse().map((r) => `<tr><td>${dlabel(r.day)}${r.complete ? '' : ' (partial)'}</td>${cs.map((c) => `<td class="n">${r.regular[c] || 0}</td>`).join('')}<td class="n">${r.total}</td><td class="n">${r.other}</td><td class="n">${r.foreign}</td><td class="n">${r.avg7 ?? '–'}</td></tr>`).join('') + '</tbody>';

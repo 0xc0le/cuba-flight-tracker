@@ -14,19 +14,34 @@
   <section id="status" class="status" aria-live="polite"></section>
   <section class="next" id="next" hidden></section>
   <section class="facts" id="facts"></section>
+  <section id="official" hidden>
+    <h2>US travel warnings for Cuba</h2>
+    <p class="airnow" id="advisory"></p>
+    <ol class="events" id="alerts"></ol>
+    <p class="sub" id="alertnote"></p>
+  </section>
   <section>
     <div class="head"><h2>Regular US flights landing per day</h2>
       <div class="ctl"><select id="scope" aria-label="Airports"><option value="havana">Havana</option><option value="all">All Cuba</option></select>
       <select id="range" aria-label="Period"><option value="14">14 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="0">All</option></select></div></div>
     <div class="legend" id="legend"></div>
     <div class="plot" id="bars"></div>
-    <ol class="events" id="events"></ol>
+  </section>
+  <section id="timeline" hidden>
+    <h2>Timeline of events</h2>
+    <ol class="tl" id="tl"></ol>
+    <details id="tlmore" hidden><summary>Earlier events</summary><ol class="tl" id="tlold"></ol></details>
   </section>
   <section>
     <h2>US service against everyone else</h2>
     <p class="sub">7-day average of daily landings. If only the US line falls, the change is specific to US service. If both fall, look for an airport or airspace closure.</p>
     <div class="legend" id="legend2"></div>
     <div class="plot" id="lines"></div>
+  </section>
+  <section>
+    <h2>Other airlines flying to Havana</h2>
+    <p class="sub">Non-US passenger airlines seen since tracking began on Dec 17. Several fly only once or twice a week, so status allows for each airline’s usual gap.</p>
+    <div class="scroll"><table id="foreign"></table></div>
   </section>
   <section id="air" hidden>
     <div class="head"><h2>Airspace warnings and restrictions</h2>
@@ -73,5 +88,6 @@
 <script src="app.js"></script>
 <script src="airspace.js"></script>
 <script src="internet.js"></script>
+<script src="signals.js"></script>
 </body>
 </html>

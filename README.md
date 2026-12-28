@@ -76,6 +76,10 @@ The map shows tracked Havana flights in the air, using adsb.lol positions passed
 
 Hourly traffic from Cloudflare Radar, compared with the median for the same hour over the previous 7 days. Below 75% is "Below normal" and below 50% is "Sharp drop", based on the latest 3 full hours. It needs a free Cloudflare token (Account > Radar > Read) in `CLOUDFLARE_RADAR_TOKEN`. The data is licensed CC BY-NC 4.0, so non-commercial use only.
 
+## Alerts and timeline
+
+`public/alerts.json` (State Department level, embassy alerts) and `public/events.json` (timeline) are updated by a scheduled Claude task, along with the airspace notices. Timeline entries are marked "Officially confirmed" or "Reported by news media". `node src/rebuild.js` rebuilds the dashboard from saved data without any paid requests.
+
 ## Limits worth knowing
 
 - History starts about 10 days before your first run. Older data isn't available on this tier.
