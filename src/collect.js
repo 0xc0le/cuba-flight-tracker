@@ -49,8 +49,10 @@ async function getPages(url, key, usage, fee = FEE) {
     }
     if (!res.ok) throw new Error(`AeroAPI ${res.status} on ${url.split('?')[0]}: ${(await res.text()).slice(0, 200)}`);
     const body = await res.json();
-    if (!Array.isArray(body[key])) throw new Error(`Unexpected AeroAPI reply for ${url.split('?')[0]}: no "${key}" list`);
-    out.push(...body[key]);
+    // The cancellations reply doesn't use the list name its documentation gives, so take its only list.
+    const lists = Object.keys(body).filter((k) => Array.isArray(body[k])), name = key || (lists.length === 1 ? lists[0] : null);
+    if (!Array.isArray(body[name])) throw new Error(`Unexpected AeroAPI reply for ${url.split('?')[0]}: no "${name}" list, only ${Object.keys(body).join(", ")}`);
+    out.push(...body[name]);
     cursor = body.links?.next ? new URL(body.links.next, 'https://x').searchParams.get('cursor') : null;
   } while (cursor);
   return out;
@@ -112,14 +114,14 @@ async function collectAirport(icao, now, store, state, saving, every = 3 * H) {
   // Its fee isn't published where we could check it, so it is counted at double; the real bill is read back each run.
   if (!AIRPORTS[icao].primary) return;
   try {
-    const off = await getPages(`/airports/${icao}/flights/arrivals/cancellations?type=Airline&start=${iso(now - D)}&end=${iso(now + 32 * H)}`, 'arrivals', state.usage, 2 * FEE);
+    const off = await getPages(`/airports/${icao}/flights/arrivals/cancellations?type=Airline&start=${iso(now - D)}&end=${iso(now + 32 * H)}`, null, state.usage, 2 * FEE);
     upsert(off.map((f) => ({ ...f, cancelled: true })));
     // The same flight can be stored twice under a reissued ID.
     for (const c of off) for (const f of store.values()) if (f.g && f.ident === (c.ident_iata || c.ident) && Math.abs(Date.parse(f.sch) - Date.parse(c.scheduled_on || c.scheduled_in)) < 6 * H) store.delete(f.id);
     cov.cancelled = { checked: iso(now), count: off.length };
   } catch (e) {
     if (e instanceof BudgetError) throw e;
-    cov.cancelled = { ...cov.cancelled, error: e.message.slice(0, 80), tried: iso(now) };   // arrivals are still good, so carry on
+    cov.cancelled = { ...cov.cancelled, error: e.message.slice(0, 240), tried: iso(now) };   // arrivals are still good, so carry on
   }
 }
 

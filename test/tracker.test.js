@@ -129,7 +129,7 @@ test('cancellations come from their own list, and vanished flights stop showing 
     const p = new URL(q.url, 'http://x').pathname;
     if (p === '/account/usage') return r.end('{"total_cost":0}');
     if (!p.includes('MUHA')) return r.end(JSON.stringify({ [p.split('/').at(-1)]: [], links: null }));
-    if (p.endsWith('/cancellations')) { if (broken) { r.writeHead(400); return r.end('no'); } return r.end(JSON.stringify({ arrivals: round === 1 ? [] : [F('AA252', 5, { cancelled: true })], links: null })); }
+    if (p.endsWith('/cancellations')) { if (broken) { r.writeHead(400); return r.end('no'); } return r.end(JSON.stringify({ num_pages: 1, some_other_name: round === 1 ? [] : [F('AA252', 5, { cancelled: true })], links: null })); }
     if (p.endsWith('/scheduled_arrivals')) return r.end(JSON.stringify({ scheduled_arrivals: round === 1 ? [F('AA252', 5), F('AA17', 6), F('AA242', 7)] : [F('AA242', 7)], links: null }));
     r.end(JSON.stringify({ arrivals: [], links: null }));
   });
