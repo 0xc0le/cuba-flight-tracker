@@ -79,7 +79,7 @@ const slim = (f, airport) => ({
 });
 
 // While an FAA ban on US airlines is recent, cancellations change by the hour, so the upcoming list is refreshed every run.
-export const listEvery = (notices, now) => (notices || []).some((n) => n.level === 'closed' && n.bars === 'havana' && Date.parse(n.start) <= now && now < Date.parse(n.end) + 3 * D) ? 0.7 * H : 3 * H;
+export const listEvery = (notices, now) => (notices || []).some((n) => n.level === 'closed' && n.bars === 'havana' && Date.parse(n.start) <= now && now < Date.parse(n.end) + 3 * D) ? 0.1 * H : 3 * H;
 
 async function collectAirport(icao, now, store, state, saving, every = 3 * H) {
   const cov = state.coverage[icao] || (state.coverage[icao] = { from: null, through: null, gaps: [] });
@@ -98,7 +98,7 @@ async function collectAirport(icao, now, store, state, saving, every = 3 * H) {
   if (!cov.from) cov.from = iso(start);
   cov.through = iso(now);
   // Upcoming flights and cancellations, looking 32 hours ahead. Smaller airports are only visited once a day anyway.
-  if (saving || now - Date.parse(cov.listed || 0) < every) return;
+  if (saving || (now - Date.parse(cov.listed || 0) < every && (cov.cancelled || !AIRPORTS[icao].primary))) return;
   const listed = await getPages(`/airports/${icao}/flights/scheduled_arrivals?type=Airline&start=${iso(now - 10 * H)}&end=${iso(now + 32 * H)}`, 'scheduled_arrivals', state.usage);
   upsert(listed);
   // A flight that was on the list and has vanished from it is no longer shown as scheduled.
