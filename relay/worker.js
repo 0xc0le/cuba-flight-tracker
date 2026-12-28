@@ -1,36 +1,29 @@
 // 1. Relay: aircraft in the air near Florida and Cuba, and the path a chosen aircraft has flown, for the flight tracker page.
 // 2. Timer: starts the tracker's hourly update on GitHub. Needs a cron trigger (5 * * * *) and a secret named GITHUB_TOKEN.
-// Four overlapping circles cover the map. Positions come from adsb.fi (1 request a second, no daily limit).
-// adsb.lol (500 requests a day) supplies flown paths, and positions only when adsb.fi fails.
-const AREAS = [[26.28, -76.49], [26.7, -84.77], [20.62, -74.83], [20.64, -82.75]];
-const BACKUP = [[24.5, -82.5], [21, -77]];                              // still covers all of Cuban airspace
+// Positions and flown paths come from adsb.lol. A free key (secret ADSBLOL_KEY) gives this Worker its own daily allowance;
+// without one it shares 500 requests a day with everyone else on the same Cloudflare address.
+// Two overlapping circles cover the Florida Straits and all of Cuban airspace.
+const AREAS = [[24.5, -82.5], [21, -77]];
+const EVERY = 60000;                                                  // each refresh costs two requests
 const SITE = "https://0xc0le.github.io";
 const START = "https://api.github.com/repos/0xc0le/cuba-flight-tracker/actions/workflows/track.yml/dispatches";
 const AGENT = { "user-agent": "cuba-flight-tracker (https://0xc0le.github.io/cuba-flight-tracker/)" };
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let saved = null, savedAt = 0, busy = null, triedBackup = 0;
+const asker = (env) => (env?.ADSBLOL_KEY ? { ...AGENT, "x-api-key": env.ADSBLOL_KEY.trim() } : AGENT);
+let saved = null, savedAt = 0, busy = null, resumeAt = 0;
 
-async function area(url, ttl) {
-  const r = await fetch(url, { headers: AGENT, cf: { cacheTtl: ttl, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
+async function area([lat, lon], env) {
+  const r = await fetch(`https://api.adsb.lol/v2/point/${lat}/${lon}/250`, { headers: asker(env), cf: { cacheTtlByStatus: { "200-299": 55, "300-599": 0 }, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
+  if (r.status === 429) resumeAt = Date.now() + Math.min(Math.max(Number(r.headers.get("retry-after")) || 0, 120), 900) * 1000;
   if (!r.ok) throw new Error("feed " + r.status);
   const d = await r.json();
   if (!Array.isArray(d.ac)) throw new Error("unexpected reply");
   return d;
 }
 
-async function refresh() {
-  let source = "adsb.fi", ok = [];
-  for (const [i, [lat, lon]] of AREAS.entries()) {
-    if (i) await wait(1100);
-    try { ok.push(await area(`https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/250`, 25)); }
-    catch (e) { if (!i) break; }                                      // first one down: go straight to the backup
-  }
-  let need = AREAS.length;
-  if (!ok.length && Date.now() - triedBackup > 150000) {              // slower, to stay inside the daily limit
-    triedBackup = Date.now(); source = "adsb.lol"; need = BACKUP.length;
-    const got = await Promise.allSettled(BACKUP.map(([lat, lon]) => area(`https://api.adsb.lol/v2/point/${lat}/${lon}/250`, 120)));
-    ok = got.filter((g) => g.status === "fulfilled").map((g) => g.value);
-  }
+async function refresh(env) {
+  if (Date.now() < resumeAt) throw new Error("resting");              // told to slow down, so wait
+  const got = await Promise.allSettled(AREAS.map((a) => area(a, env)));
+  const ok = got.filter((g) => g.status === "fulfilled").map((g) => g.value);
   if (!ok.length) throw new Error("no feed");
   const seen = new Map();
   for (const d of ok) for (const a of d.ac) if (!seen.has(a.hex) || (a.seen_pos ?? 99) < (seen.get(a.hex).seen_pos ?? 99)) seen.set(a.hex, a);
@@ -43,10 +36,10 @@ async function refresh() {
     const kind = flags & 1 ? "military" : airline ? "airline" : "private";
     planes.push({ id: kind === "airline" ? call : "", hex: kind !== "private" && /^[0-9a-f]{6}$/.test(a.hex) ? a.hex : "", kind, type: a.t || "", lat: a.lat, lon: a.lon, alt: a.alt_baro, speed: a.gs, track: a.track, age: a.seen_pos });
   }
-  saved = JSON.stringify({ time: new Date(ok[0].now || Date.now()).toISOString(), source, partial: ok.length < need, planes });
+  saved = JSON.stringify({ time: new Date(ok[0].now || Date.now()).toISOString(), source: "adsb.lol", partial: ok.length < AREAS.length, planes });
   savedAt = Date.now();
 }
-const update = () => busy || (busy = refresh().finally(() => { busy = null; }));
+const update = (env) => busy || (busy = refresh(env).finally(() => { busy = null; }));
 
 export default {
   async fetch(request, env, ctx) {
@@ -60,7 +53,7 @@ export default {
       if (!/^[0-9a-f]{6}$/.test(hex)) return fail(400, "Unknown aircraft");
       for (const kind of ["full", "recent"]) {
         try {
-          const r = await fetch(`https://api.adsb.lol/1/trace/${kind}/${hex}`, { headers: AGENT, cf: { cacheTtlByStatus: { "200-299": 120, "404": 120, "429": 60, "500-599": 0 }, cacheEverything: true }, signal: AbortSignal.timeout(10000) });
+          const r = await fetch(`https://api.adsb.lol/1/trace/${kind}/${hex}`, { headers: asker(env), cf: { cacheTtlByStatus: { "200-299": 120, "404": 120, "429": 60, "500-599": 0 }, cacheEverything: true }, signal: AbortSignal.timeout(10000) });
           if (r.ok) return new Response(r.body, { headers: { ...headers, "cache-control": "public, max-age=60" } });
           if (r.status === 429) return fail(429, "Daily limit reached");
         } catch (e) { /* try the shorter one */ }
@@ -69,9 +62,9 @@ export default {
     }
 
     const age = Date.now() - savedAt;
-    if (saved && age < 25000) return new Response(saved, { headers });
-    if (saved && age < 90000) { ctx.waitUntil(update().catch(() => {})); return new Response(saved, { headers }); }
-    try { await update(); } catch (e) { if (!saved || Date.now() - savedAt > 180000) return fail(502, "Live positions unavailable"); }
+    if (saved && age < EVERY) return new Response(saved, { headers });
+    if (saved && age < 150000) { ctx.waitUntil(update(env).catch(() => {})); return new Response(saved, { headers }); }
+    try { await update(env); } catch (e) { if (!saved || Date.now() - savedAt > 180000) return fail(Date.now() < resumeAt ? 429 : 502, "Live positions unavailable"); }
     return new Response(saved, { headers });
   },
 

@@ -70,7 +70,7 @@ A typical day is the median full day in the 4 weeks before the latest landing. T
 
 ## Live planes
 
-The map shows tracked Havana flights and other aircraft in the air, using adsb.lol positions passed through a small Cloudflare Worker (`relay/worker.js`). The Worker's address is `RELAY` in `public/airspace.js`. `public/fir.json` is the Havana flight region outline from the [VATSpy Data Project](https://github.com/vatsimnetwork/vatspy-data-project) (CC BY-SA 4.0), shaded while a notice bars US airlines. If the site moves to its own domain, change `SITE` in the Worker to match, or browsers will block the positions.
+The map shows tracked Havana flights and other aircraft in the air, using adsb.lol positions passed through a small Cloudflare Worker (`relay/worker.js`). The Worker's address is `RELAY` in `public/airspace.js`. Plane positions and flown paths come from adsb.lol, which allows 500 requests a day without a key. Save a free key in the Worker as the secret `ADSBLOL_KEY` for a separate allowance. `public/fir.json` is the Havana flight region outline from the [VATSpy Data Project](https://github.com/vatsimnetwork/vatspy-data-project) (CC BY-SA 4.0), shaded while a notice bars US airlines. If the site moves to its own domain, change `SITE` in the Worker to match, or browsers will block the positions.
 
 ## Cuba's internet traffic
 
