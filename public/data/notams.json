@@ -1,6 +1,6 @@
 {
- "checked": "2026-12-28T13:27:47.997Z",
- "tried": "2026-12-28T13:27:47.997Z",
+ "checked": "2026-12-28T13:30:24.853Z",
+ "tried": "2026-12-28T13:30:24.853Z",
  "counts": {
   "ZMA": 48,
   "MUFH": 8,
@@ -20,56 +20,64 @@
    "zone": "W-174G",
    "start": "2026-12-28T11:00:00Z",
    "end": "2026-12-29T04:00:00Z",
-   "level": "warning"
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A2072/22",
    "zone": "W-174G",
    "start": "2026-12-29T11:00:00Z",
    "end": "2026-12-30T04:00:00Z",
-   "level": "warning"
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A2072/22",
    "zone": "W-174G",
    "start": "2026-12-30T11:00:00Z",
    "end": "2026-12-31T04:00:00Z",
-   "level": "warning"
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A2072/22",
    "zone": "W-174G",
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T13:27:47.997Z",
-   "level": "warning"
+   "end": "2026-12-31T13:30:24.853Z",
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A2072/22",
    "zone": "W-174B",
    "start": "2026-12-28T11:00:00Z",
    "end": "2026-12-29T04:00:00Z",
-   "level": "warning"
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A2072/22",
    "zone": "W-174B",
    "start": "2026-12-29T11:00:00Z",
    "end": "2026-12-30T04:00:00Z",
-   "level": "warning"
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A2072/22",
    "zone": "W-174B",
    "start": "2026-12-30T11:00:00Z",
    "end": "2026-12-31T04:00:00Z",
-   "level": "warning"
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A2072/22",
    "zone": "W-174B",
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T13:27:47.997Z",
-   "level": "warning"
+   "end": "2026-12-31T13:30:24.853Z",
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A2073/22",
@@ -98,7 +106,8 @@
    ],
    "start": "2026-12-28T11:00:00Z",
    "end": "2026-12-29T04:00:00Z",
-   "level": "warning"
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A2073/22",
@@ -127,7 +136,8 @@
    ],
    "start": "2026-12-29T11:00:00Z",
    "end": "2026-12-30T04:00:00Z",
-   "level": "warning"
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A2073/22",
@@ -156,7 +166,8 @@
    ],
    "start": "2026-12-30T11:00:00Z",
    "end": "2026-12-31T04:00:00Z",
-   "level": "warning"
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A2073/22",
@@ -184,8 +195,9 @@
     ]
    ],
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T13:27:47.997Z",
-   "level": "warning"
+   "end": "2026-12-31T13:30:24.853Z",
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A1576/23",
@@ -222,7 +234,8 @@
    ],
    "start": "2026-12-28T11:00:00Z",
    "end": "2026-12-29T04:00:00Z",
-   "level": "warning"
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A1576/23",
@@ -259,7 +272,8 @@
    ],
    "start": "2026-12-29T11:00:00Z",
    "end": "2026-12-30T04:00:00Z",
-   "level": "warning"
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A1576/23",
@@ -296,7 +310,8 @@
    ],
    "start": "2026-12-30T11:00:00Z",
    "end": "2026-12-31T04:00:00Z",
-   "level": "warning"
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A1576/23",
@@ -332,8 +347,9 @@
     ]
    ],
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T13:27:47.997Z",
-   "level": "warning"
+   "end": "2026-12-31T13:30:24.853Z",
+   "level": "warning",
+   "standing": true
   },
   {
    "id": "A1613/23",
@@ -363,7 +379,8 @@
    "start": "2026-12-28T11:00:00Z",
    "end": "2026-12-29T04:00:00Z",
    "level": "warning",
-   "intermittent": true
+   "intermittent": true,
+   "standing": true
   },
   {
    "id": "A1613/23",
@@ -393,7 +410,8 @@
    "start": "2026-12-29T11:00:00Z",
    "end": "2026-12-30T04:00:00Z",
    "level": "warning",
-   "intermittent": true
+   "intermittent": true,
+   "standing": true
   },
   {
    "id": "A1613/23",
@@ -423,7 +441,8 @@
    "start": "2026-12-30T11:00:00Z",
    "end": "2026-12-31T04:00:00Z",
    "level": "warning",
-   "intermittent": true
+   "intermittent": true,
+   "standing": true
   },
   {
    "id": "A1613/23",
@@ -451,19 +470,21 @@
     ]
    ],
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T13:27:47.997Z",
+   "end": "2026-12-31T13:30:24.853Z",
    "level": "warning",
-   "intermittent": true
-  }
- ],
- "review": [
+   "intermittent": true,
+   "standing": true
+  },
   {
    "id": "A0059/26",
+   "title": "US airlines barred from Cuban airspace",
+   "bars": "havana",
+   "level": "closed",
    "start": "2026-12-28T07:00:00Z",
    "end": "2026-12-28T19:00:00Z",
-   "location": "KICZ",
-   "text": "SECURITY ...UNITED STATES OF AMERICA PROHIBITION AGAINST CERTAIN FLIGHTS\nIN THE HAVANA FLIGHT INFORMATION REGION (MUFH)\n\nTHOSE PERSONS DESCRIBED IN PARAGRAPH A (APPLICABILITY) ARE PROHIBITED FROM OPERATING AT ALL ALTITUDES IN THE HAVANA FLIGHT INFORMATION REGION (MUFH) DUE TO SAFETY-OF-FLIGHT RISKS ASSOCIATED WITH ONGOING MILITARY ACTIVITY.\n\nA. APPLICABILITY. THIS NOTAM APPLIES TO: ALL U.S. AIR CARRIERS AND COMMERCIAL OPERATORS; ALL PERSONS EXERCISING THE PRIVILEGES OF AN AIRMAN CERTIFICATE ISSUED BY THE FAA, EXCEPT SUCH PERSONS OPERATING U.S.-REGISTERED AIRCRAFT FOR A FOREIGN AIR CARRIER; AND"
+   "altitude": "all altitudes"
   }
  ],
+ "review": [],
  "unread": []
 }
