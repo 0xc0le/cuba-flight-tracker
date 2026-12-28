@@ -10,6 +10,7 @@ const HOSTS = { test: 'https://api-staging.cgifederal-aim.com', production: 'htt
 const SPACING = { test: 1500, production: 185000 };
 // Miami Center (Florida Straits warning areas), Havana's flight region, and the code used for FAA orders to US operators abroad.
 const LOCATIONS = ['ZMA', 'MUFH', 'KICZ'];
+const AGENT = 'cuba-flight-tracker (https://0xc0le.github.io/cuba-flight-tracker/)';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const iso = (t) => { const d = new Date(t); return Number.isNaN(+d) ? null : d.toISOString().replace('.000Z', 'Z'); };
 
@@ -114,14 +115,19 @@ export async function fetchNotams({ env = process.env.FAA_NMS_ENV, base, spacing
   const pre = env === 'production' ? 'FAA_PROD_CLIENT_' : 'FAA_CLIENT_', id = (process.env[pre + 'ID'] || '').trim(), secret = (process.env[pre + 'SECRET'] || '').trim();
   if (!id || !secret) throw new Error(`${pre}ID or ${pre}SECRET is not set`);
   const host = base || HOSTS[env], wait = spacing ?? SPACING[env];
-  const auth = await fetch(`${host}/v1/auth/token`, { method: 'POST', redirect: 'error', headers: { authorization: 'Basic ' + Buffer.from(`${id}:${secret}`).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials', signal: AbortSignal.timeout(30000) });
-  if (!auth.ok) throw new Error(`Sign-in failed: HTTP ${auth.status}`);              // never echo the reply: it can hold account details
+  const auth = await fetch(`${host}/v1/auth/token`, { method: 'POST', redirect: 'error', headers: { authorization: 'Basic ' + Buffer.from(`${id}:${secret}`).toString('base64'), 'content-type': 'application/x-www-form-urlencoded', 'user-agent': AGENT }, body: 'grant_type=client_credentials', signal: AbortSignal.timeout(30000) });
+  if (!auth.ok) {
+    // Never echo the reply, which can hold account details. Only its kind and a short error code are kept.
+    const text = await auth.text().catch(() => ''), code = /"(?:ErrorCode|errorcode|error)"\s*:\s*"([A-Za-z_. ]{1,60})"/.exec(text)?.[1];
+    const kind = /json/.test(auth.headers.get('content-type') || '') ? 'service reply' : 'web page';
+    throw new Error(`Sign-in failed: HTTP ${auth.status} (${kind}${code && !text.includes(`"client_id":"${code}"`) && code !== id && code !== secret ? `, ${code}` : ''})`);
+  }
   const token = (await auth.json()).access_token;
   if (!token) throw new Error('Sign-in reply had no token');
   const features = [], counts = {}, probed = {};
   const ask = async (query) => {
     await sleep(wait);
-    const res = await fetch(`${host}/nmsapi/v1/notams?${query}`, { redirect: 'error', headers: { authorization: `Bearer ${token}`, nmsResponseFormat: 'GEOJSON' }, signal: AbortSignal.timeout(45000) });
+    const res = await fetch(`${host}/nmsapi/v1/notams?${query}`, { redirect: 'error', headers: { authorization: `Bearer ${token}`, nmsResponseFormat: 'GEOJSON', 'user-agent': AGENT }, signal: AbortSignal.timeout(45000) });
     if (!res.ok) throw new Error(`Notices for ${query}: HTTP ${res.status}`);
     const list = (await res.json())?.data?.geojson;
     if (!Array.isArray(list)) throw new Error(`Notices for ${query}: unexpected reply`);
@@ -152,10 +158,10 @@ export async function testRun(dir, zones, options) {
 }
 
 // Production run. On failure the last good notices stay, with the reason beside them.
-const REST = 110 * 6e4;
+const REST = 110 * 6e4, RETRY = 25 * 6e4;                                        // after a failure, try again at the next hourly update
 export async function liveRun(dir, zones, { force = false, ...options } = {}) {
   const file = path.join(dir, 'notams.json'), old = await fs.readFile(file, 'utf8').then(JSON.parse).catch(() => null), now = Date.now();
-  if (!force && old?.tried && now - Date.parse(old.tried) < REST) { console.log('Checked recently, skipping.'); return old; }
+  if (!force && old?.tried && now - Date.parse(old.tried) < (old.error ? RETRY : REST)) { console.log('Checked recently, skipping.'); return old; }
   let out;
   try {
     const { features, counts } = await fetchNotams({ ...options, env: 'production' });
