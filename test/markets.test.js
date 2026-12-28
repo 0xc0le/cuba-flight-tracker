@@ -16,15 +16,16 @@ test('leaves out other topics and closed markets', () => {
   assert.throws(() => pickMarkets({}, now));
 });
 test('saves history, records settled markets, and keeps old odds when the source fails', async () => {
-  let mode = 'open';
+  let mode = 'open', v2 = [];
   const srv = http.createServer((q, r) => {
     if (mode === 'down') { r.writeHead(503); return r.end(); }
-    r.end(JSON.stringify(q.url.startsWith('/public-search') ? { events: mode === 'open' ? [{ markets: [m({ endDate: '2099-01-01T00:00:00Z' })] }] : [] } : q.url.startsWith('/prices-history') ? { history: [{ t: 1, p: .1 }, { t: 2, p: .2 }] } : { closed: true, umaResolutionStatus: 'resolved', outcomes: '["Yes","No"]', outcomePrices: '["0","1"]' }));
+    r.end(JSON.stringify(q.url.startsWith('/public-search') ? { events: mode === 'open' ? [{ markets: [m({ endDate: '2099-01-01T00:00:00Z' })] }] : [] } : q.url.startsWith('/v2/') ? { data: v2 } : q.url.startsWith('/prices-history') ? { history: [{ t: 1, p: .1 }, { t: 2, p: .2 }] } : { closed: true, umaResolutionStatus: 'resolved', outcomes: '["Yes","No"]', outcomePrices: '["0","1"]' }));
   });
   await new Promise((r) => srv.listen(0, r));
-  process.env.POLY_GAMMA = process.env.POLY_CLOB = `http://localhost:${srv.address().port}`;
+  process.env.POLY_GAMMA = process.env.POLY_DATA = process.env.POLY_CLOB = `http://localhost:${srv.address().port}`;
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mk-')), read = async () => JSON.parse(await fs.readFile(path.join(dir, 'markets.json'), 'utf8'));
   await collectMarkets(dir); assert.deepEqual((await read()).markets[0].history, [[1, .1], [2, .2]]);
+  v2 = [{ timestamp: 5, price: .3 }, { timestamp: 6, price: .4 }]; await collectMarkets(dir); assert.deepEqual((await read()).markets[0].history, [[5, .3], [6, .4]]);
   mode = 'down'; await assert.rejects(collectMarkets(dir), /503/); assert.equal((await read()).markets.length, 1);
   mode = 'none'; await collectMarkets(dir); const d = await read(); assert.equal(d.markets.length, 0); assert.equal(d.closed[0].result, 'No'); assert.equal(d.error, undefined);
   srv.close();

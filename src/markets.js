@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-const GAMMA = () => process.env.POLY_GAMMA || 'https://gamma-api.polymarket.com', CLOB = () => process.env.POLY_CLOB || 'https://clob.polymarket.com';
+const GAMMA = () => process.env.POLY_GAMMA || 'https://gamma-api.polymarket.com', CLOB = () => process.env.POLY_CLOB || 'https://clob.polymarket.com', DATA = () => process.env.POLY_DATA || 'https://data-api.polymarket.com';
 const list = (v) => { try { const a = typeof v === 'string' ? JSON.parse(v) : v; return Array.isArray(a) ? a : []; } catch { return []; } };
 const num = (v) => v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
 const TOPIC = /\b(strikes?|invades?|invasion|military|clash|attacks?|bomb\w*|troops|blockade|war|airstrikes?|ground (operation|offensive))\b/i;
@@ -34,18 +34,28 @@ const get = async (url) => {
   return res.json();
 };
 
+// Hourly prices for the past week. The newer service first, then the older one.
+async function pastWeek(token) {
+  const tidy = (a, t, p) => (Array.isArray(a) ? a : []).filter((h) => Number.isFinite(h[t]) && h[p] >= 0 && h[p] <= 1).map((h) => [h[t], Math.round(h[p] * 1e4) / 1e4]);
+  const tries = [
+    async () => tidy((await get(`${DATA()}/v2/prices-history?token_id=${token}&interval=1w&bucket_seconds=3600`)).data, 'timestamp', 'price'),
+    async () => tidy((await get(`${CLOB()}/prices-history?market=${token}&interval=1w&fidelity=60`)).history, 't', 'p'),
+  ];
+  const why = [];
+  for (const go of tries) try { const h = await go(); if (h.length > 1) return h; why.push(`${h.length} points`); } catch (e) { why.push(e.message); }
+  throw new Error(why.join('; '));
+}
+
 export async function collectMarkets(dir) {
   const file = path.join(dir, 'markets.json');
   const old = await fs.readFile(file, 'utf8').then(JSON.parse).catch(() => ({}));
-  let out;
+  let out, problem;
   try {
     const markets = pickMarkets(await get(`${GAMMA()}/public-search?q=cuba&events_status=active&limit_per_type=50`));
     for (const m of markets) {
       const was = (old.markets || []).find((o) => o.token === m.token)?.history || [];
-      m.history = await get(`${CLOB()}/prices-history?market=${m.token}&interval=1w&fidelity=60`)
-        .then((r) => (r.history || []).filter((h) => Number.isFinite(h.t) && h.p >= 0 && h.p <= 1).map((h) => [h.t, Math.round(h.p * 1e4) / 1e4]))
-        .then((h) => { if (!h.length) throw new Error('empty'); return h; })
-        .catch(() => [...was, [Math.floor(Date.now() / 1000), m.p]].filter(([t]) => t * 1000 > Date.now() - 7 * 864e5));
+      try { m.history = await pastWeek(m.token); }
+      catch (e) { problem = e.message; m.history = [...was, [Math.floor(Date.now() / 1000), m.p]].filter(([t]) => t * 1000 > Date.now() - 7 * 864e5); }
     }
     // Markets that have dropped out of the list: record the settled answer only when the source gives one.
     const closed = (old.closed || []).slice(0, 6);
@@ -54,7 +64,7 @@ export async function collectMarkets(dir) {
       const i = list(r?.outcomes).findIndex((o) => /^yes$/i.test(o)), p = num(list(r?.outcomePrices)[i]);
       closed.unshift({ id: m.id, question: m.question, end: m.end, result: r?.closed && r?.umaResolutionStatus === 'resolved' ? (p === 1 ? 'Yes' : p === 0 ? 'No' : null) : null });
     }
-    out = { checked: new Date().toISOString(), markets, closed };
+    out = { checked: new Date().toISOString(), markets, closed, ...(problem ? { historyError: problem } : {}) };
   } catch (e) { out = { ...old, error: e.message, tried: new Date().toISOString() }; }
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(file, JSON.stringify(out));
