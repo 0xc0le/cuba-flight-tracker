@@ -1,10 +1,11 @@
 // Airspace map. Uses $, esc, time, TZ and demo from app.js.
 (async () => {
   if (demo) return;
-  const [M, N, T] = await Promise.all([get('map.json'), get('notices.json'), get('data/airspace.json').catch(() => null)].map((p) => Promise.resolve(p).catch(() => null)));
+  const [M, N, T, F] = await Promise.all([get('map.json'), get('notices.json'), get('data/airspace.json').catch(() => null), get('fir.json').catch(() => null)].map((p) => Promise.resolve(p).catch(() => null)));
   if (!M) return;
   $('air').hidden = false;
-  const VIEW = { straits: [-84, 22.5, -79.3, 26.4], cuba: [-85.4, 19.4, -73.8, 26.4] };
+  const VIEW = { straits: [-84, 22.5, -79.3, 26.4], cuba: [-85.4, 19.4, -73.8, 26.4], region: [-86.5, 18.45, -72.9, 26.7] };
+  const barring = (n, now) => n.level === 'closed' && n.bars === 'havana' && stateOf(n, now) === 'on';
   const KIND = { W: 'Warning area', R: 'Restricted area', D: 'Danger area (Bahamas)', P: 'Prohibited area (Bahamas)' };
   const PORTS = [['Miami', -80.29, 25.79, 'e'], ['Tampa', -82.53, 27.98], ['Key West', -81.76, 24.56, 'n'], ['Havana', -82.41, 22.99, 'e'], ['Varadero', -81.44, 23.03, 'e'], ['Santa Clara', -79.94, 22.49, 'e'], ['Camagüey', -77.85, 21.42, 'n'], ['Holguín', -76.32, 20.79, 'e'], ['Santiago', -75.84, 19.97, 'e']];
   const span = (n) => `${time(n.start)} to ${time(n.end)} ET`;
@@ -37,6 +38,11 @@
     const straits = $('view').value === 'straits', tips = [];
     const tip = (html) => tips.push(html) - 1;
     let s = `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="Map of airspace zones between Florida and Cuba. Details are listed below."><path d="${M.land.map(path).join('')}" fill="var(--land)"/>`;
+    // The Havana flight region: shaded while US airlines are barred from it, otherwise just outlined in the widest view.
+    const B = cur.find((n) => barring(n, now)), wide = $('view').value === 'region';
+    if (F && B) s += `<path class="z" data-i="${tip(`<b>US airlines barred</b><br>${esc(F.name)}<br>${span(B)}, ${esc(B.altitude || 'altitudes not stated')}`)}" d="${path(F.ring)}" fill="var(--critical)" fill-opacity=".2" stroke="var(--critical)" stroke-width="2"/>`;
+    else if (F && wide) s += `<path d="${path(F.ring)}" fill="none" stroke="var(--ink2)" stroke-width="1" stroke-dasharray="6 4"/>`;
+    if (F && wide) s += `<text class="lab" x="${X(-80.4)}" y="${Y(20.55)}" text-anchor="middle" font-weight="600">${B ? 'US airlines barred' : 'Havana flight region'}</text>`;
     // Straight lines between airports, for orientation only.
     for (const [x, y] of [[-80.29, 25.79], [-82.53, 27.98]]) s += `<path d="M${X(x)} ${Y(y)}L${X(-82.41)} ${Y(22.99)}" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="1.5 4" stroke-linecap="round" fill="none"/>`;
     const zones = M.zones.map((z) => ({ ...z, n: zoneNotice(z.name) })).sort((a, b) => !!a.n - !!b.n);
@@ -53,12 +59,12 @@
       else if (straits && z.type === 'W' && !['W-174E', 'W-174H', 'W-174F', 'W-174G', 'W-465D', 'W-465A'].includes(z.name) && a > x0 + .3 && a < x1 - .3 && b < y1 - .1) s += `<text class="zl" x="${X(a)}" y="${Y(b) + 3}" text-anchor="middle">${esc(z.name)}</text>`;
     }
     for (const [n, x, y, side] of PORTS) {
-      if (!straits && n === 'Varadero') continue;
+      if (!straits && n === 'Varadero' || wide && ['Santa Clara', 'Holguín'].includes(n)) continue;
       if (y > y1 || x < x0 || x > x1 || y < y0 + .02) continue;
       const right = X(x) > W - 80;
       s += `<circle cx="${X(x)}" cy="${Y(y)}" r="3.5" fill="var(--ink)"/><text class="lab" x="${side === 'n' ? X(x) : X(x) + (right ? -7 : 7)}" y="${Y(y) + (side === 'n' ? -7 : 4)}" text-anchor="${side === 'n' ? 'middle' : right ? 'end' : 'start'}">${n}</text>`;
     }
-    const where = (p) => { const z = zones.find((z) => z.n && inside([p.lon, p.lat], z.ring)); return z ? `within the ${z.name} outline (${z.n.state === 'on' ? 'active' : 'scheduled'})` : ''; };
+    const where = (p) => { if (F && B && inside([p.lon, p.lat], F.ring)) return 'inside the area US airlines are barred from'; const z = zones.find((z) => z.n && inside([p.lon, p.lat], z.ring)); return z ? `within the ${z.name} outline (${z.n.state === 'on' ? 'active' : 'scheduled'})` : ''; };
     const alt = (p) => Number.isFinite(p.alt) ? `${Math.round(p.alt / 100) * 100 >= 1000 ? (Math.round(p.alt / 100) * 100).toLocaleString('en-US') : p.alt} ft` : 'altitude unknown';
     for (const p of P || []) {
       if (p.lon < x0 || p.lon > x1 || p.lat < y0 || p.lat > y1) continue;
@@ -86,15 +92,16 @@
     const leg = P?.length ? ['<span><i style="background:var(--c1)"></i>Tracked flight</span>'] : [];
     if (on.some((n) => n.level !== 'closed')) leg.push('<span><i style="background:var(--warning)"></i>Active warning</span>');
     if (soon.length) leg.push('<span><i class="up"></i>Scheduled warning</span>');
-    if (closed.some((n) => n.zone || n.ring)) leg.push('<span><i style="background:var(--critical)"></i>Airlines barred</span>');
+    if (B && F || closed.some((n) => n.zone || n.ring)) leg.push('<span><i style="background:var(--critical)"></i>US airlines barred</span>');
     if (T?.tfrs.length) leg.push('<span><i style="background:var(--c5)"></i>Temporary restriction</span>');
     $('maplegend').innerHTML = leg.join('') + '<span><i class="zone"></i>Zone with no current notice</span><span><i class="route"></i>Direct line to Havana</span>';
-    $('airlist').innerHTML = [...cur, ...all.filter((n) => n.state === 'past').slice(-2).reverse()].map((n) => `<li><b>${esc(n.zone || n.title || '')}</b> ${{ on: 'Active now', soon: 'Scheduled', past: 'Ended' }[n.state]}<br><span>${span(n)}${n.altitude ? `, ${esc(n.altitude)}` : ''}. Notice ${esc(n.id)}. ${/^https:/.test(n.url || '') ? `<a href="${esc(n.url)}">Source</a>` : ''}</span></li>`).join('') +
+    $('airlist').innerHTML = [...[...cur].sort((x, y) => barring(y, now) - barring(x, now)), ...all.filter((n) => n.state === 'past').slice(-2).reverse()].map((n) => `<li><b>${esc(n.zone || n.title || '')}</b> ${{ on: 'Active now', soon: 'Scheduled', past: 'Ended' }[n.state]}<br><span>${span(n)}${n.altitude ? `, ${esc(n.altitude)}` : ''}. Notice ${esc(n.id)}. ${/^https:/.test(n.url || '') ? `<a href="${esc(n.url)}">Source</a>` : ''}</span></li>`).join('') +
       (T?.tfrs || []).map((t) => `<li><b>${esc(t.title || t.id)}</b> Temporary restriction<br><span>Type: ${esc(t.type === 'VIP' ? 'VIP movement' : t.type.toLowerCase() || 'not stated')}. FAA notice ${esc(t.id)}. <a href="https://tfr.faa.gov/">FAA list</a></span></li>`).join('');
-    $('airnote').textContent = 'A warning area means possible hazardous activity. It does not close the airspace to airlines. ' +
+    $('airnote').textContent = (F && (B || wide) ? 'The Havana flight region is the airspace Cuba’s controllers manage, which reaches past the island. Its outline is approximate, from the VATSpy Data Project (CC BY-SA 4.0). ' : '') + (B ? 'The ban covers US airlines, not foreign ones. ' : '') + 'A warning area means possible hazardous activity. It does not close the airspace to airlines. ' +
       (N ? `Activation notices are gathered from news reports several times a day and can lag or miss some, last checked ${time(N.checked)} ET. ` + (age > 24 ? 'That is over a day ago, so newer notices may be missing. ' : '') : '') +
       (T ? `Temporary restrictions come from the FAA automatically, last updated ${time(T.checked)} ET.` + (now - Date.parse(T.checked) > 14 * 3600e3 ? ' They may be out of date.' : '') : 'Temporary restrictions have not loaded yet.') + ' Not for flight planning.';
   }
+  if (F && (N?.notices || []).some((n) => barring(n, Date.now()))) $('view').value = 'region';   // open on the whole barred area
   $('view').onchange = draw; draw(); setInterval(draw, 60e3);
   for (let i = 0; i < 40 && !S; i++) await new Promise((r) => setTimeout(r, 250));
   if (S) { planes(); setInterval(planes, 30e3); document.addEventListener('visibilitychange', planes); }
