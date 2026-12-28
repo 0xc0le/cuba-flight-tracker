@@ -62,3 +62,9 @@ test('areas drawn by corner points are read; curved or distant ones are not', ()
   assert.equal(ringIn('4040N07205W TO 4040N07130W TO 4030N07205W'), null);
   assert.equal(parseNotams([N({ schedule: 'SR-SS' })], Z, now).unread.length, 1);
 });
+test('a drawn area that only mentions a neighbouring zone is drawn, with its name', () => {
+  const text = 'STNR ALT RESERVATION GIRON CORRIDOR ATC ASSIGNED AIRSPACE FOR MIL\nOPS. WI AN AREA DEFINED 2432N08116W TO 2430N08056W TO\n2400N08055W TO 2400N08119W TO 2425N08115W TO 2429N08116W TO POINT OF\nORIGIN. THIS AREA LIES BTN W174C AND W465A.';
+  const r = parseNotams([N({ text, schedule: 'INTERMITTENT, DLY 1100-0400', effectiveStart: '2023-01-01T00:00:00Z', effectiveEnd: null })], Z, now);
+  assert.equal(r.notices[0].title, 'Reserved military airspace: Giron Corridor'); assert.equal(r.notices[0].ring.length, 7);
+  assert.equal(r.notices[0].intermittent, true); assert.equal(r.notices[0].zone, undefined); assert.equal(r.unread.length, 0);
+});

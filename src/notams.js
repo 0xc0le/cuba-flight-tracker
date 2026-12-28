@@ -74,17 +74,22 @@ export function parseNotams(features, zones, now = Date.now()) {
     const text = n.text.toUpperCase().replace(/\s+/g, ' '), loc = n.icaoLocation || n.location || '';
     const alt = altitude(text), extra = { level: 'warning', ...(alt ? { altitude: alt } : {}) };
     const named = zonesIn(text).filter((z) => zones.includes(z)), active = /\bACT(IVE|IVATED)?\b/.test(text);
-    const ring = named.length || n.classification === 'FDC' ? null : RESERVED.test(text) ? ringIn(text) : null;   // FDC areas come from the restrictions feed
-    const areas = named.length && active ? named.map((zone) => ({ zone })) : ring ? [{ title: 'Reserved military airspace', ring }] : [];
-    const hours = n.schedule || /\b(?:DLY|DAILY) \d{4}-\d{4}\b/.exec(text)?.[0] || '';
+    const tfr = n.classification === 'FDC' || /TEMPORARY FLIGHT RESTRICTION/.test(text);                     // those come from the restrictions feed
+    const ring = !tfr && !(named.length && active) && RESERVED.test(text) ? ringIn(text) : null;             // the text may name a zone only to say it is nearby
+    const place = /ALT RESERVATION ([A-Z ]{3,40}?) (?:TARGET )?ATC ASSIGNED/.exec(text)?.[1];
+    const title = 'Reserved military airspace' + (place && !/RADIAL/.test(place) ? ': ' + place.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : '');
+    const areas = named.length && active ? named.map((zone) => ({ zone })) : ring ? [{ title, ring }] : [];
+    const listed = String(n.schedule || ''), intermittent = /^INTERMITTENT,? /i.test(listed);
+    if (intermittent) extra.intermittent = true;
+    const hours = listed.replace(/^INTERMITTENT,? /i, '') || /\b(?:DLY|DAILY) \d{4}-\d{4}\b/.exec(text)?.[0] || '';
     const windows = areas.length ? windowsOf(start, end, hours, now) : [];
     if (windows) for (const area of areas) for (const w of windows) {
       const key = JSON.stringify([area, w]);
       if (seen.has(key)) continue;                                                 // domestic and international copies repeat
       seen.add(key); notices.push({ id: n.number, ...area, ...w, ...extra });
     }
-    const coords = /\d{4,6}N\s?\/?\s?0(79|8[0-5])\d{2}/.test(text) && RESERVED.test(text) && n.classification !== 'FDC';
-    if (!windows || (!areas.length && (named.length || coords))) unread.push({ id: n.number, schedule: n.schedule || undefined, text: n.text.slice(0, 900) });
+    const coords = /\d{4,6}N\s?\/?\s?0(79|8[0-5])\d{2}/.test(text) && RESERVED.test(text);
+    if (!tfr && (!windows || (!areas.length && (named.length || coords)))) unread.push({ id: n.number, schedule: n.schedule || undefined, text: n.text.slice(0, 900) });
     // Possible closures are never decided by a pattern. They are set aside for a person to read.
     const cuba = /\b(MUFH|HAVANA|CUBA)\b/.test(text) || /^MU/.test(loc);
     if (cuba && /PROHIBIT|NOT AUTHORIZED|(AIRSPACE|FIR|AD)\s+(IS\s+)?(CLSD|CLOSED)|CLSD TO/.test(text)) review.push({ id: n.number, start, ...(end ? { end } : {}), location: loc, text: n.text.slice(0, 600) });
@@ -124,9 +129,10 @@ export async function testRun(dir, zones, options) {
   let out;
   try {
     const { features, counts, probed } = await fetchNotams(options), parsed = parseNotams(features, zones);
-    const brief = (list) => list.map((f) => f?.properties?.coreNOTAMData?.notam).filter(Boolean).map((n) => `${n.icaoLocation || n.location} ${n.number}: ${String(n.text).replace(/\s+/g, ' ').slice(0, 220)}`);
+    const brief = (list) => list.map((f) => f?.properties?.coreNOTAMData?.notam).filter(Boolean).map((n) => `${n.icaoLocation || n.location} ${n.number} [${n.effectiveStart} to ${n.effectiveEnd}] ${String(n.text).replace(/\s+/g, ' ').slice(0, 220)}`);
     out = { note: 'Connection test against a pre-production system. May contain test notices. Not for use.', ran: new Date().toISOString(), ok: true, counts, ...parsed, review: parsed.review.length,
       probes: Object.fromEntries(Object.entries(probed).map(([q, r]) => [q, Array.isArray(r) ? r.length : r])),
+      zoneTexts: brief(features.filter((f) => /W-?174[BG]/.test(f?.properties?.coreNOTAMData?.notam?.text || ''))),
       abroad: brief(features.filter((f) => /^(KICZ|MUFH)$/.test(f?.properties?.coreNOTAMData?.notam?.icaoLocation || f?.properties?.coreNOTAMData?.notam?.location))),
       cubanAirports: brief(Object.entries(probed).filter(([q, r]) => /=MU/.test(q) && Array.isArray(r)).flatMap(([, r]) => r)).slice(0, 60) };
   } catch (e) { out = { note: 'Connection test', ran: new Date().toISOString(), ok: false, error: e.message }; }
