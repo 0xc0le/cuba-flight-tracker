@@ -47,8 +47,9 @@
     <div class="head"><h2>Airspace warnings and restrictions</h2></div>
     <p class="airnow" id="airnow"></p>
     <div class="plot map" id="map" tabindex="0" role="group" aria-label="Movable map. Use the arrow keys to move and plus or minus to zoom."></div>
+    <div class="picked" id="picked" aria-live="polite" hidden><p></p><button type="button" id="unpick">Clear</button></div>
     <div class="maptools"><div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zhome">Reset</button></div><label class="tog"><input type="checkbox" id="others" checked> Show other aircraft</label></div>
-    <p class="sub hint">Drag to move, pinch or use the buttons to zoom, and tap a plane or zone for details.</p>
+    <p class="sub hint">Drag to move and pinch to zoom. Tap a plane to see the path it has flown, or a zone for details. Military aircraft always show.</p>
     <div class="legend" id="maplegend"></div>
     <p class="sub" id="airplanes"></p>
     <ul class="airlist" id="airlist"></ul>
