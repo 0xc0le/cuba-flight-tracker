@@ -1,5 +1,5 @@
 name: Check airspace notices
-# Runs after each flight update, but asks at most every two hours. Pulls are spaced three minutes apart, so it takes about ten minutes.
+# Runs after each flight update, but asks at most about every two hours. Pulls are spaced three minutes apart, so it takes about ten minutes.
 on:
   workflow_run:
     workflows: [Track flights and publish]
