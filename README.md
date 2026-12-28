@@ -68,6 +68,10 @@ A typical day is the median full day in the 4 weeks before the latest landing. T
 - **Temporary restrictions** refresh on every run from the FAA's public feed. This is free and needs no key.
 - **Activation notices** (`public/notices.json`) are updated by a scheduled Claude task that reads news reports. To edit by hand, add each notice with its zone, UTC start and end, and update `checked`. If `checked` is over a day old, the page says the status is unknown. Set `level` to `closed` only if a notice actually bars airlines.
 
+## Live planes
+
+The map shows tracked Havana flights in the air, using adsb.lol positions passed through a small Cloudflare Worker (`relay/worker.js`). The Worker's address is `RELAY` in `public/airspace.js`. If the site moves to its own domain, change `SITE` in the Worker to match, or browsers will block the positions.
+
 ## Limits worth knowing
 
 - History starts about 10 days before your first run. Older data isn't available on this tier.
