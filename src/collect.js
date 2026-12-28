@@ -30,7 +30,7 @@ async function save(name, value) {
 
 class BudgetError extends Error {}
 
-async function getPages(url, key, usage) {
+async function getPages(url, key, usage, fee = FEE) {
   const out = [];
   let cursor = null;
   do {
@@ -39,8 +39,8 @@ async function getPages(url, key, usage) {
     let res;
     for (let attempt = 0; ; attempt++) {
       // Checked before every single request, retries included.
-      if (usage.spent + FEE > LIMIT + 1e-9) throw new BudgetError(`Monthly spending limit of $${LIMIT.toFixed(2)} reached`);
-      usage.spent = Math.round((usage.spent + FEE) * 1000) / 1000;
+      if (usage.spent + fee > LIMIT + 1e-9) throw new BudgetError(`Monthly spending limit of $${LIMIT.toFixed(2)} reached`);
+      usage.spent = Math.round((usage.spent + fee) * 1000) / 1000;
       if (PAUSE) await sleep(PAUSE);
       res = await fetch(u, { headers: { 'x-apikey': process.env.AEROAPI_KEY, accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
       // Retry rate limits and FlightAware's own temporary errors, at most twice.
@@ -99,8 +99,28 @@ async function collectAirport(icao, now, store, state, saving, every = 3 * H) {
   cov.through = iso(now);
   // Upcoming flights and cancellations, looking 32 hours ahead. Smaller airports are only visited once a day anyway.
   if (saving || now - Date.parse(cov.listed || 0) < every) return;
-  upsert(await getPages(`/airports/${icao}/flights/scheduled_arrivals?type=Airline&start=${iso(now - 10 * H)}&end=${iso(now + 32 * H)}`, 'scheduled_arrivals', state.usage));
+  const listed = await getPages(`/airports/${icao}/flights/scheduled_arrivals?type=Airline&start=${iso(now - 10 * H)}&end=${iso(now + 32 * H)}`, 'scheduled_arrivals', state.usage);
+  upsert(listed);
+  // A flight that was on the list and has vanished from it is no longer shown as scheduled.
+  const ids = new Set(listed.map((f) => f.fa_flight_id));
+  for (const f of store.values()) {
+    const due = Date.parse(f.eta || f.sch);
+    if (f.d === icao && !f.on && !f.off && !f.x && due > now && due < now + 31 * H && !ids.has(f.id)) f.g = 1;
+  }
   cov.listed = iso(now);
+  // FlightAware keeps airline-confirmed cancellations on a list of their own, filtered by scheduled arrival time.
+  // Its fee isn't published where we could check it, so it is counted at double; the real bill is read back each run.
+  if (!AIRPORTS[icao].primary) return;
+  try {
+    const off = await getPages(`/airports/${icao}/flights/arrivals/cancellations?type=Airline&start=${iso(now - D)}&end=${iso(now + 32 * H)}`, 'arrivals', state.usage, 2 * FEE);
+    upsert(off.map((f) => ({ ...f, cancelled: true })));
+    // The same flight can be stored twice under a reissued ID.
+    for (const c of off) for (const f of store.values()) if (f.g && f.ident === (c.ident_iata || c.ident) && Math.abs(Date.parse(f.sch) - Date.parse(c.scheduled_on || c.scheduled_in)) < 6 * H) store.delete(f.id);
+    cov.cancelled = { checked: iso(now), count: off.length };
+  } catch (e) {
+    if (e instanceof BudgetError) throw e;
+    cov.cancelled = { ...cov.cancelled, error: e.message.slice(0, 80), tried: iso(now) };   // arrivals are still good, so carry on
+  }
 }
 
 const TITLES = {

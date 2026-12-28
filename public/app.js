@@ -144,7 +144,7 @@ function hover(el, data, F, html) {
 }
 addEventListener('scroll', () => { $('tip').hidden = true; }, { passive: true });
 
-const ST = { flying: ['ok', '--good', 'Flying'], stopped: ['stop', '--critical', 'Stopped'], unclear: ['q', '--ink2', 'Unclear'], once: ['q', '--ink2', 'Seen once'], quiet: ['down', '--warning', 'Overdue'], landed: ['ok', '--good', 'Landed'], cancelled: ['stop', '--critical', 'Cancelled'], barred: ['stop', '--critical', 'Barred by FAA'], 'no arrival': ['q', '--ink2', 'No arrival'], scheduled: ['', '', 'Scheduled'], due: ['', '', 'Due'], 'en route': ['', '', 'En route'] };
+const ST = { flying: ['ok', '--good', 'Flying'], stopped: ['stop', '--critical', 'Stopped'], unclear: ['q', '--ink2', 'Unclear'], once: ['q', '--ink2', 'Seen once'], quiet: ['down', '--warning', 'Overdue'], landed: ['ok', '--good', 'Landed'], cancelled: ['stop', '--critical', 'Cancelled'], dropped: ['q', '--ink2', 'No longer listed'], barred: ['stop', '--critical', 'Barred by FAA'], 'no arrival': ['q', '--ink2', 'No arrival'], scheduled: ['', '', 'Scheduled'], due: ['', '', 'Due'], 'en route': ['', '', 'En route'] };
 const st = (k) => { const [i, c, t] = ST[k]; return `<span class="st">${i ? icon(i, c) : ''}${t}</span>`; };
 // Board flight number -> FlightAware live page, which uses three-letter airline codes.
 const ICAO = { AA: 'AAL', DL: 'DAL', WN: 'SWA', B6: 'JBU', UA: 'UAL' };

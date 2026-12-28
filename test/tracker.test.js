@@ -33,14 +33,15 @@ test('collector: paging, history, outage, gap and spending cap', async () => {
   const flights = [];
   for (let d = 40; d >= 0; d--) for (let i = 0; i < 8; i++) { const t = now + 5 * D - d * D - (2 + i * 1.5) * H; flights.push({ fa_flight_id: `AAL${i}-${d}`, ident: `AAL${i}`, ident_iata: `AA${i}`, operator_icao: 'AAL', cancelled: false, origin: { code_icao: 'KMIA', code_iata: 'MIA' }, scheduled_on: iso(t), estimated_on: iso(t), actual_on: iso(t) }); }
   let down = false, calls = 0, usageDown = false, billed = 0;
+  let cancelCalls = 0;
   const srv = http.createServer((q, r) => {
     if (q.url.startsWith('/account/usage')) { if (usageDown) { r.writeHead(500); return r.end(); } return r.end(JSON.stringify({ total_cost: billed })); }
-    calls++;
+    calls++; if (q.url.includes('/cancellations')) cancelCalls++;
     if (down) { r.writeHead(500); return r.end('down'); }
     if (calls === 2) { r.writeHead(502); return r.end('blip'); }               // one-off error is retried
     assert.equal(q.headers['x-apikey'], 'k');
-    const u = new URL(q.url, 'http://x'), [, , ap, , kind] = u.pathname.split('/');
-    let a = ap === 'MUHA' && kind === 'arrivals' ? flights.filter((f) => f.actual_on >= u.searchParams.get('start') && f.actual_on < u.searchParams.get('end')).reverse() : [];
+    const u = new URL(q.url, 'http://x'), [, , ap, , last, sub] = u.pathname.split('/'), kind = last;
+    let a = ap === 'MUHA' && kind === 'arrivals' && !sub ? flights.filter((f) => f.actual_on >= u.searchParams.get('start') && f.actual_on < u.searchParams.get('end')).reverse() : [];
     const at = +(u.searchParams.get('cursor') || 0), next = at + 15 < a.length ? { next: `/airports/${ap}/flights/${kind}?cursor=${at + 15}` } : null;
     r.end(JSON.stringify({ [kind]: a.slice(at, at + 15), links: next, num_pages: 1 }));
   });
@@ -52,7 +53,7 @@ test('collector: paging, history, outage, gap and spending cap', async () => {
   let s = await collect(now - 15 * D);
   assert.equal(s.status.level, 'normal');
   assert.ok(s.daily.havana.filter((r) => r.complete).every((r) => r.total === 8));
-  assert.equal((await read('state.json')).usage.spent, calls * 0.005);
+  assert.equal((await read('state.json')).usage.spent, Math.round((calls + cancelCalls) * 5) / 1000);   // cancellation pages are counted double
   down = true;
   await assert.rejects(collect(now - 14.8 * D));
   assert.equal((await read('summary.json')).status.level, 'normal');           // failure does not become a zero
@@ -97,7 +98,7 @@ test('a full month stays under the limit, even with constant re-runs', async () 
   const srv = http.createServer((q, r) => {
     if (q.url.startsWith('/account/usage')) return r.end(JSON.stringify({ total_cost: 0 }));   // worst case: FlightAware's figure lags
     paid++;
-    const u = new URL(q.url, 'http://x'), [, , ap, , kind] = u.pathname.split('/');
+    const u = new URL(q.url, 'http://x'), [, , ap, , last, sub] = u.pathname.split('/'), kind = last;
     const hours = (Date.parse(u.searchParams.get('end')) - Date.parse(u.searchParams.get('start'))) / H;
     const n = Math.ceil(hours * (ap === 'MUHA' ? 1 : 1 / 8)), at = +(u.searchParams.get('cursor') || 0);
     r.end(JSON.stringify({ [kind]: Array(Math.max(0, Math.min(15, n - at))).fill({}), links: at + 15 < n ? { next: `/x?cursor=${at + 15}` } : null }));
@@ -120,4 +121,24 @@ test('the upcoming list refreshes every run while an FAA ban is recent', async (
   const { listEvery } = await import('../src/collect.js'), H = 3600e3, b = [{ level: 'closed', bars: 'havana', start: '2026-12-28T07:00:00Z', end: '2026-12-28T19:00:00Z' }];
   assert.ok(listEvery(b, Date.parse('2026-12-28T10:00:00Z')) < H); assert.ok(listEvery(b, Date.parse('2026-12-30T10:00:00Z')) < H);
   assert.equal(listEvery(b, Date.parse('2027-01-05T10:00:00Z')), 3 * H); assert.equal(listEvery([], 0), 3 * H);
+});
+test('cancellations come from their own list, and vanished flights stop showing as scheduled', async () => {
+  const H = 3600e3, now = Date.now(), at = (h) => new Date(now + h * H).toISOString(), F = (n, h, o) => ({ fa_flight_id: n + h, ident_iata: n, operator_icao: 'AAL', origin: { code_icao: 'KMIA', code_iata: 'MIA' }, scheduled_on: at(h), estimated_on: at(h), cancelled: false, ...o });
+  let round = 1, broken = false;
+  const srv = http.createServer((q, r) => {
+    const p = new URL(q.url, 'http://x').pathname;
+    if (p === '/account/usage') return r.end('{"total_cost":0}');
+    if (!p.includes('MUHA')) return r.end(JSON.stringify({ [p.split('/').at(-1)]: [], links: null }));
+    if (p.endsWith('/cancellations')) { if (broken) { r.writeHead(400); return r.end('no'); } return r.end(JSON.stringify({ arrivals: round === 1 ? [] : [F('AA252', 5, { cancelled: true })], links: null })); }
+    if (p.endsWith('/scheduled_arrivals')) return r.end(JSON.stringify({ scheduled_arrivals: round === 1 ? [F('AA252', 5), F('AA17', 6), F('AA242', 7)] : [F('AA242', 7)], links: null }));
+    r.end(JSON.stringify({ arrivals: [], links: null }));
+  });
+  await new Promise((r) => srv.listen(0, r));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cft-')), { execFile } = await import('node:child_process');
+  const run = (t) => new Promise((res, rej) => execFile(process.execPath, ['--input-type=module', '-e', `const {collect}=await import(${JSON.stringify(new URL('../src/collect.js', import.meta.url).href)});await collect(${t})`], { env: { ...process.env, DATA_DIR: dir, AEROAPI_KEY: 'k', AEROAPI_BASE: `http://localhost:${srv.address().port}`, REQUEST_PAUSE_MS: '0' } }, (e) => e ? rej(e) : res()));
+  const board = async () => { const s = JSON.parse(await fs.readFile(path.join(dir, 'summary.json'), 'utf8')); return [Object.fromEntries(s.board.map((b) => [b.ident, b.state])), s.status.next24]; };
+  await run(now); assert.deepEqual(await board(), [{ AA252: 'scheduled', AA17: 'scheduled', AA242: 'scheduled' }, 3]);
+  round = 2; await run(now + 3.5 * H); assert.deepEqual(await board(), [{ AA252: 'cancelled', AA17: 'dropped', AA242: 'scheduled' }, 1]);
+  round = 1; broken = true; await run(now + 4 * H + 3 * H - 1); assert.equal(JSON.parse(await fs.readFile(path.join(dir, 'state.json'), 'utf8')).coverage.MUHA.cancelled.error.includes('400'), true);
+  srv.close();
 });

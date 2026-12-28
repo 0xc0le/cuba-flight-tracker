@@ -149,6 +149,10 @@ function board(flights, landed, coverage) {
     let state = 'scheduled';
     if (f.on) state = 'landed';
     else if (f.x) state = 'cancelled';
+    else if (f.g) {
+      if (flights.some((g) => g !== f && !g.g && g.ident === f.ident && Math.abs(Date.parse(g.on || g.eta || g.sch) - due) < 6 * H)) return null;   // reissued ID
+      state = 'dropped';
+    }
     else if (f.off && due > asOf - 6 * H) state = 'en route';
     else if (due < asOf - 6 * H) {
       // Flight IDs can be reissued, so look for the same flight number landing near that time.

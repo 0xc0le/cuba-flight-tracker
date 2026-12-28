@@ -28,7 +28,8 @@ jobs:
           node-version: 22
       - name: Collect flights
         id: collect
-        if: github.event_name != 'push'
+        # Page edits don't spend anything unless the commit message asks for fresh flight data.
+        if: github.event_name != 'push' || contains(github.event.head_commit.message, '[collect]')
         continue-on-error: true
         env:
           AEROAPI_KEY: ${{ secrets.AEROAPI_KEY }}
