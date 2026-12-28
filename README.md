@@ -62,6 +62,12 @@ Install the free ntfy app, subscribe to a long random topic name, and set `NTFY_
 
 A typical day is the median full day in the 4 weeks before the latest landing. The rules, airlines and airports are all in `src/config.js`.
 
+## Airspace map
+
+- **Zone outlines** (`public/map.json`) are the FAA's permanent warning and restricted areas, saved on Dec 27, 2026. They rarely change.
+- **Temporary restrictions** refresh on every run from the FAA's public feed. This is free and needs no key.
+- **Activation notices** (`public/notices.json`) are entered by hand. Add each notice with its zone, UTC start and end, and update `checked`. If `checked` is over a day old, the page says the status is unknown. Set `level` to `closed` only if a notice actually bars airlines.
+
 ## Limits worth knowing
 
 - History starts about 10 days before your first run. Older data isn't available on this tier.

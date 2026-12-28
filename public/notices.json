@@ -1,0 +1,33 @@
+{
+  "_help": "Update by hand. 'checked' is when you last looked for new notices. level is 'warning' or 'closed' (closed = airlines are barred). Use a zone name from map.json, or give 'ring' as [[lon,lat],...]. Times are UTC.",
+  "checked": "2026-12-28T00:10:00Z",
+  "notices": [
+    {
+      "id": "12/873",
+      "zone": "W-174C",
+      "level": "warning",
+      "start": "2026-12-26T04:01:00Z",
+      "end": "2026-12-26T11:59:00Z",
+      "altitude": "5,000 to about 35,000 ft",
+      "url": "https://tafs.uz/en/2026/12/27/us-activated-military-zone-w-174c-in-the-florida-straits-for-the-third-night-in-a-row"
+    },
+    {
+      "id": "12/892",
+      "zone": "W-174C",
+      "level": "warning",
+      "start": "2026-12-27T04:01:00Z",
+      "end": "2026-12-27T11:59:00Z",
+      "altitude": "5,000 to about 35,000 ft",
+      "url": "https://tafs.uz/en/2026/12/27/us-activated-military-zone-w-174c-in-the-florida-straits-for-the-third-night-in-a-row"
+    },
+    {
+      "id": "12/913",
+      "zone": "W-174C",
+      "level": "warning",
+      "start": "2026-12-28T04:01:00Z",
+      "end": "2026-12-28T11:59:00Z",
+      "altitude": "5,000 to about 35,000 ft",
+      "url": "https://tafs.uz/en/2026/12/27/us-activated-military-zone-w-174c-in-the-florida-straits-for-the-third-night-in-a-row"
+    }
+  ]
+}

@@ -27,6 +27,15 @@
     <div class="legend" id="legend2"></div>
     <div class="plot" id="lines"></div>
   </section>
+  <section id="air" hidden>
+    <div class="head"><h2>Airspace warnings and restrictions</h2>
+      <div class="ctl"><select id="view" aria-label="Map area"><option value="straits">Florida Straits</option><option value="cuba">All of Cuba</option></select></div></div>
+    <p class="airnow" id="airnow"></p>
+    <div class="plot map" id="map"></div>
+    <div class="legend" id="maplegend"></div>
+    <ul class="airlist" id="airlist"></ul>
+    <p class="sub" id="airnote"></p>
+  </section>
   <section>
     <h2>Routes</h2>
     <div class="scroll"><table id="routes"></table></div>
@@ -52,5 +61,6 @@
 <main id="empty" hidden><h2>No flight data yet</h2><p>Add your AeroAPI key and run the collector once. The first run loads about the last 10 days. Steps are in README.md.</p><p>See it with simulated data: <a href="?demo=normal">normal service</a> or <a href="?demo=halt">a halt</a>.</p></main>
 <div id="tip" class="tip" role="status" hidden></div>
 <script src="app.js"></script>
+<script src="airspace.js"></script>
 </body>
 </html>
