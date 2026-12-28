@@ -41,6 +41,21 @@
     if (!touch.size) draw();
   }
 
+  // Outlines seen from above, nose up, about 24 units across. Chosen from the aircraft's type code.
+  const BODY = 'M0-12C.95-12 1.5-10.6 1.5-9V-3.7L11.3 3.1C11.7 3.4 11.9 3.8 11.9 4.3V5.4L1.5 2.3V7.5L4.7 9.9V11.3L0 10.1L-4.7 11.3V9.9L-1.5 7.5V2.3L-11.9 5.4V4.3C-11.9 3.8-11.7 3.4-11.3 3.1L-1.5-3.7V-9C-1.5-10.6-.95-12 0-12Z', pod = (x, y) => `M${x - .95} ${y}Q${x} ${y - 1} ${x + .95} ${y}V${y + 3.2}H${x - .95}Z`;
+  const SHAPE = {
+    jet: BODY + pod(4.9, -2.7) + pod(-4.9, -2.7),
+    heavy: BODY + pod(4.2, -3.2) + pod(-4.2, -3.2) + pod(7.9, -.6) + pod(-7.9, -.6),
+    prop: 'M-3.4-10.2H3.4V-9.2H.9C1.3-8.5 1.5-7.6 1.5-6.6V-4.6H11C11.6-4.6 12-4.1 12-3.5V-2.5C12-2 11.7-1.7 11.2-1.6L1.4-.7L.9 6.2H4C4.6 6.2 4.9 6.6 4.9 7.1V8.4L0 9.2L-4.9 8.4V7.1C-4.9 6.6-4.6 6.2-4 6.2H-.9L-1.4-.7L-11.2-1.6C-11.7-1.7-12-2-12-2.5V-3.5C-12-4.1-11.6-4.6-11-4.6H-1.5V-6.6C-1.5-7.6-1.3-8.5-.9-9.2H-3.4Z',
+    fighter: 'M0-12.5L1.5-7.2L2.1-3.2L9.8 4.6V6.6L2.3 5.6L2.6 7L5.4 9.8V11.2L1.3 10.6L0 11.4L-1.3 10.6L-5.4 11.2V9.8L-2.6 7L-2.3 5.6L-9.8 6.6V4.6L-2.1-3.2L-1.5-7.2Z',
+    heli: 'M0-6.5C2.2-6.5 3-4.3 3-1.8C3 .8 1.8 2.6.9 3.3V9.2H3V10.7H-3V9.2H-.9V3.3C-1.8 2.6-3 .8-3-1.8C-3-4.3-2.2-6.5 0-6.5ZM8.9-9.4L7.9-10.4L-8.9 6.4L-7.9 7.4ZM-8.9-9.4L-7.9-10.4L8.9 6.4L7.9 7.4Z',
+  };
+  const shapeOf = ({ type: t = '', kind }) => /^(H\d\d|H\dT|UH|AH|CH[45]|MH|EC\d\d|AS\d\d|A1[0-4]9|A169|B0\d|B4[0-3]\d|B505|R22|R44|R66|S6[14]|S7[06]|S92|MI\d)/.test(t) ? 'heli'
+    : /^(F\d\d|F\d$|A10$|AV8|T38|HAWK|HUNT|F4)/.test(t) ? 'fighter' : /^(K35|C17$|C5M|C30J|C130|C30|B52|E3|E6|R135|A124|A34|A38|B74|B70|P3|IL)/.test(t) ? 'heavy'
+    : /^(C1\d\d|C20[5-8]|C21\d|C303|C3\d\d|C4\d\d|C72R|C77R|C82|P28|P06|P32|P46|P750|PA|PC12|PC6|PIVI|SR2|S22|SIRA|SLG|BE([1-3]|[5-9])|BL8|B190|BN2|M20|DA[24]|DV|DHC|DH8|RV|T206|TBM|TAMP|TOBA|TEX2|U21|AT\d|AC|AA5|CH7|CH8|FDCT|SF34|E110|E120|SW4|GLST|LNC|COL|PTS|AEST|Q9|MQ)/.test(t) || !t && kind === 'private' ? 'prop' : 'jet';
+  const icon_ = (p, x, y, size, fill, extra = '') => `<path class="ac" d="${SHAPE[shapeOf(p)]}" transform="translate(${x} ${y}) rotate(${Number(p.track) || 0}) scale(${size.toFixed(2)})" fill="${fill}" ${extra}/>`;
+  const legendIcon = (shape, fill) => `<svg class="pl" viewBox="-13 -13 26 26" aria-hidden="true"><path d="${SHAPE[shape]}" fill="${fill}" transform="rotate(45)"/></svg>`;
+
   function draw(mapOnly) {
     const now = Date.now(), all = (N?.notices || []).map((n) => ({ ...n, state: stateOf(n, now) }));
     const cur = all.filter((n) => n.state !== 'past');
@@ -74,8 +89,8 @@
     }
     const where = (p) => { if (F && B && inside([p.lon, p.lat], F.ring)) return 'inside the area US airlines are barred from'; const z = zones.find((z) => z.n && inside([p.lon, p.lat], z.ring)); return z ? `within the ${z.name} outline (${z.n.state === 'on' ? 'active' : 'scheduled'})` : ''; };
     const alt = (p) => Number.isFinite(p.alt) ? `${Math.round(p.alt / 100) * 100 >= 1000 ? (Math.round(p.alt / 100) * 100).toLocaleString('en-US') : p.alt} ft` : 'altitude unknown';
-    const others = $('others').checked ? O : O.filter((p) => p.kind === 'military'), seenHere = others.filter((p) => p.lon >= x0 && p.lon <= x1 && p.lat >= y0 && p.lat <= y1);
-    const size = Math.max(.42, Math.min(.85, .95 - V.w * .042));
+    const others = $('others').checked ? O : O.filter((p) => p.kind === 'military'), rank = (p) => p.kind === 'military' ? 2 : shapeOf(p) === 'prop' ? 0 : 1, seenHere = others.filter((p) => p.lon >= x0 && p.lon <= x1 && p.lat >= y0 && p.lat <= y1).sort((a, b) => rank(a) - rank(b));   // small planes underneath, military on top
+    const size = Math.max(.44, Math.min(.92, 1.02 - V.w * .045));
     // The chosen aircraft's path so far, ending at its live position.
     const live_ = pick && [...(P || []), ...O].find((p) => same(p, pick));
     if (pick && live_) Object.assign(pick, { lat: live_.lat, lon: live_.lon, alt: live_.alt, lost: false }); else if (pick) pick.lost = true;
@@ -85,20 +100,21 @@
     }
     if (pick) s += `<circle cx="${X(pick.lon)}" cy="${Y(pick.lat)}" r="13" fill="none" stroke="var(--c1)" stroke-width="2.5" pointer-events="none"/>`;
     hits = [...seenHere, ...(P || [])];
-    for (const [j, p] of seenHere.entries()) {
-      const i = tip(`<b>${esc(p.name)}</b>${p.type ? `, ${esc(p.type)}` : ''}<br>${alt(p)}${p.age > 90 ? `, last seen ${Math.round(p.age / 60)} min ago` : ''}${where(p) ? '<br>' + where(p) : ''}`), a = X(p.lon), b = Y(p.lat);
-      s += `<path ${p.age > 90 ? 'opacity=".55" ' : ''}d="M0-10C1.2-10 1.6-8 1.6-6V-2.5L10 3V5L1.6 2.5V6.5L4 8.5V10L0 9L-4 10V8.5L-1.6 6.5V2.5L-10 5V3L-1.6-2.5V-6C-1.6-8-1.2-10 0-10Z" transform="translate(${a} ${b}) rotate(${Number(p.track) || 0}) scale(${size})" fill="var(${p.kind === 'military' ? '--c3' : '--ink'})" stroke="var(--surface)" stroke-width="2" paint-order="stroke"/><circle class="z" data-i="${i}" data-p="${j}" cx="${a}" cy="${b}" r="${wide ? 8 : 12}" fill="transparent"/>`;
-    }
     for (const [n, x, y, side] of PORTS) {
       if (!straits && n === 'Varadero' || wide && ['Santa Clara', 'Holguín'].includes(n)) continue;
       if (y > y1 - V.w * .02 || x < x0 || x > x1 || y < y0 + V.w * .01) continue;
       const right = X(x) > W - 80;
       s += `<circle cx="${X(x)}" cy="${Y(y)}" r="3.5" fill="var(--ink)"/><text class="lab" x="${side === 'n' ? X(x) : X(x) + (right ? -7 : 7)}" y="${Y(y) + (side === 'n' ? -7 : 4)}" text-anchor="${side === 'n' ? 'middle' : right ? 'end' : 'start'}">${n}</text>`;
     }
+    for (const [j, p] of seenHere.entries()) {
+      const i = tip(`<b>${esc(p.name)}</b>${p.type ? `, ${esc(p.type)}` : ''}<br>${alt(p)}${p.age > 90 ? `, last seen ${Math.round(p.age / 60)} min ago` : ''}${where(p) ? '<br>' + where(p) : ''}`), a = X(p.lon), b = Y(p.lat);
+      const mil = p.kind === 'military', small = !mil && ['prop', 'heli'].includes(shapeOf(p)), faded = p.age > 90 ? 'opacity=".5"' : '';
+      s += (small && size < .6 ? `<circle cx="${a}" cy="${b}" r="1.7" fill="var(--air)" fill-opacity=".55"/>` : icon_(p, a, b, size * (mil ? 1.45 : small ? .8 : 1), mil ? 'var(--mil)' : 'var(--air)', faded)) + `<circle class="z" data-i="${i}" data-p="${j}" cx="${a}" cy="${b}" r="${wide ? 8 : 12}" fill="transparent"/>`;
+    }
     for (const [j, p] of (P || []).entries()) {
       if (p.lon < x0 || p.lon > x1 || p.lat < y0 || p.lat > y1) continue;
       const i = tip(`<b>${esc(p.ident)}</b>, ${alt(p)}${where(p) ? '<br>' + where(p) : ''}`), a = X(p.lon), b = Y(p.lat);
-      s += `<g><path d="M0-10C1.2-10 1.6-8 1.6-6V-2.5L10 3V5L1.6 2.5V6.5L4 8.5V10L0 9L-4 10V8.5L-1.6 6.5V2.5L-10 5V3L-1.6-2.5V-6C-1.6-8-1.2-10 0-10Z" transform="translate(${a} ${b}) rotate(${Number(p.track) || 0})" fill="var(--c1)" stroke="var(--surface)" stroke-width="1.5" paint-order="stroke"/><circle class="z" data-i="${i}" data-p="${seenHere.length + j}" cx="${a}" cy="${b}" r="18" fill="transparent"/><text class="lab" x="${a + (a > W - 80 ? -13 : 13)}" y="${b - 8}" text-anchor="${a > W - 80 ? 'end' : 'start'}" font-weight="600">${esc(p.ident)}</text></g>`;
+      s += `<g>${icon_(p, a, b, 1.15, 'var(--c1)')}<circle class="z" data-i="${i}" data-p="${seenHere.length + j}" cx="${a}" cy="${b}" r="18" fill="transparent"/><text class="lab" x="${a + (a > W - 80 ? -13 : 13)}" y="${b - 8}" text-anchor="${a > W - 80 ? 'end' : 'start'}" font-weight="600">${esc(p.ident)}</text></g>`;
     }
     el.innerHTML = s + '</svg>';
     $('airplanes').innerHTML = P === null ? 'Loading live positions.' : P === false ? 'Live plane positions are unavailable right now.' :
@@ -114,9 +130,10 @@
     $('airnow').innerHTML = !N ? 'The list of activation notices could not be loaded.' :
       (closed.length ? `<b>${names(closed)}</b> until ${time(closed[0].end)} ET.` : on.length ? `<b>${names(on)} active now</b>, until ${time(on[0].end)} ET. ` : soon.length ? `<b>${names(soon)} scheduled</b>, ${span(soon[0])}. ` : age > 24 ? '<b>Activation status unknown.</b> ' : '<b>No activation notice on file for now.</b> ') +
       (closed.length ? '' : age > 24 ? '' : 'No notice on file bars airlines from Cuba.');
-    const leg = P?.length ? ['<span><i style="background:var(--c1)"></i>Tracked Havana flight</span>'] : [];
-    if (seenHere.some((p) => p.kind !== 'military')) leg.push('<span><i style="background:var(--ink)"></i>Other aircraft</span>');
-    if (seenHere.some((p) => p.kind === 'military')) leg.push('<span><i style="background:var(--c3)"></i>Military aircraft</span>');
+    const leg = P?.length ? [`<span>${legendIcon('jet', 'var(--c1)')}Tracked Havana flight</span>`] : [];
+    if (others.some((p) => p.kind !== 'military')) leg.push(`<span>${legendIcon('jet', 'var(--air)')}Other aircraft</span>`);
+    if (size < .6 && others.some((p) => p.kind !== 'military' && ['prop', 'heli'].includes(shapeOf(p)))) leg.push('<span><i class="dot"></i>Small aircraft</span>');
+    if (others.some((p) => p.kind === 'military')) leg.push(`<span>${legendIcon('jet', 'var(--mil)')}Military aircraft</span>`);
     if (on.some((n) => n.level !== 'closed')) leg.push('<span><i style="background:var(--warning)"></i>Active warning</span>');
     if (cur.some((n) => n.standing)) leg.push('<span><i class="up" style="opacity:.55"></i>Routine military area</span>');
     if (soon.length) leg.push('<span><i class="up"></i>Scheduled warning</span>');
@@ -159,8 +176,8 @@
   }
   $('unpick').onclick = () => { pick = null; draw(); };
   // Drag to move, pinch or use the buttons to zoom, tap for details. Handlers sit on the container because each redraw replaces the drawing.
-  const touch = new Map(), pane = $('map'), box = $('tip'); let moved = 0, queued = false;
-  const soon_ = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(true); }); } };
+  const touch = new Map(), pane = $('map'), box = $('tip'); let moved = 0, queued = false, settle;
+  const soon_ = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(true); }); } clearTimeout(settle); settle = setTimeout(() => { if (!touch.size) draw(); }, 300); };
   function zoom(f, px, py) {                                                   // keeps the point under the fingers still
     const r = pane.getBoundingClientRect(), dx = px == null ? 0 : (px - r.left) / r.width - .5, dy = py == null ? 0 : (py - r.top - r.height / 2) / r.width * FLAT, was = V.w;
     V.w *= f; fit(); V.x += dx * (was - V.w); V.y -= dy * (was - V.w); box.hidden = true; soon_();
