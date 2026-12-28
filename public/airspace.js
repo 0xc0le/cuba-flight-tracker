@@ -104,7 +104,7 @@
     $('airplanes').innerHTML = P === null ? 'Loading live positions.' : P === false ? 'Live plane positions are unavailable right now.' :
       (P.length ? `<b>Live now:</b> ${P.map((p) => `${live(p.ident)} at ${alt(p)}${where(p) ? ', ' + where(p) : ''}`).join('; ')}. ` : 'No tracked Havana flight is showing right now. ') +
       (full && F && $('others').checked ? (() => { const l = others.filter((p) => inside([p.lon, p.lat], F.ring)), air = [...new Set(l.filter((p) => p.id).map((p) => p.id))].sort(); return `<b>In Cuban airspace now:</b> ${l.length ? `${l.length} other aircraft${air.length ? ` (${air.slice(0, 12).map(esc).join(', ')}${l.length > Math.min(12, air.length) ? ' and more' : ''})` : ''}` : 'no other aircraft showing'}. `; })() : '') +
-      (/fi/.test(src) ? 'Positions: <a href="https://adsb.fi">adsb.fi</a>. Flown paths' : 'Positions and flown paths') + ': <a href="https://adsb.lol">adsb.lol</a> (ODbL). Coverage near Cuba has gaps, so a missing plane doesn’t mean a cancelled flight.';
+      (/fi/.test(src) ? 'Positions: <a href="https://adsb.fi">adsb.fi</a>. Flown paths' : 'Positions and flown paths') + ': <a href="https://adsb.lol">adsb.lol</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>. Coverage near Cuba has gaps, so a missing plane doesn’t mean a cancelled flight.';
     $('zout').disabled = V.w >= Math.min(LIMIT[2] - LIMIT[0], (LIMIT[3] - LIMIT[1]) / (h / W * FLAT)) - .01; $('zin').disabled = V.w <= 1.21;
     if (mapOnly === true) return;
     card();
