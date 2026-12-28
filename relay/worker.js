@@ -8,11 +8,22 @@ const EVERY = 60000;                                                  // each re
 const SITE = "https://0xc0le.github.io";
 const START = "https://api.github.com/repos/0xc0le/cuba-flight-tracker/actions/workflows/track.yml/dispatches";
 const AGENT = { "user-agent": "cuba-flight-tracker (https://0xc0le.github.io/cuba-flight-tracker/)" };
-const asker = (env) => (env?.ADSBLOL_KEY ? { ...AGENT, "x-api-key": env.ADSBLOL_KEY.trim() } : AGENT);
-let saved = null, savedAt = 0, busy = null, resumeAt = 0;
+let saved = null, savedAt = 0, busy = null, resumeAt = 0, keyRefused = 0, lastReply = "none yet";
+
+// Asks adsb.lol with the key. If the key itself is refused, carries on without it for 10 minutes.
+async function ask(url, env, cf, ms) {
+  const key = (env?.ADSBLOL_KEY || "").trim(), useKey = key && Date.now() - keyRefused > 600000;
+  const go = (headers) => fetch(url, { headers, cf, signal: AbortSignal.timeout(ms) });
+  let r = await go(useKey ? { ...AGENT, "x-api-key": key } : AGENT);
+  if (useKey && (r.status === 401 || r.status === 403)) { keyRefused = Date.now(); r = await go(AGENT); }
+  return r;
+}
 
 async function area([lat, lon], env) {
-  const r = await fetch(`https://api.adsb.lol/v2/point/${lat}/${lon}/250`, { headers: asker(env), cf: { cacheTtlByStatus: { "200-299": 55, "300-599": 0 }, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
+  let r;
+  try { r = await ask(`https://api.adsb.lol/v2/point/${lat}/${lon}/250`, env, { cacheTtlByStatus: { "200-299": 55, "300-599": 0 }, cacheEverything: true }, 8000); }
+  catch (e) { lastReply = "no answer (" + e.name + ")"; throw e; }
+  lastReply = "HTTP " + r.status;
   if (r.status === 429) resumeAt = Date.now() + Math.min(Math.max(Number(r.headers.get("retry-after")) || 0, 120), 900) * 1000;
   if (!r.ok) throw new Error("feed " + r.status);
   const d = await r.json();
@@ -47,13 +58,24 @@ export default {
     const fail = (status, error) => new Response(JSON.stringify({ error }), { status, headers: { ...headers, "cache-control": "no-store" } });
     if (request.method !== "GET") return new Response("{}", { status: 405, headers });
 
+    // Setup check: says what works, never what the keys are.
+    const query = new URL(request.url).searchParams;
+    if (query.has("status")) {
+      await update(env).catch(() => {});
+      const g = env?.GITHUB_TOKEN ? await fetch(START.replace("/dispatches", ""), { headers: { ...AGENT, authorization: "Bearer " + env.GITHUB_TOKEN.trim(), accept: "application/vnd.github+json" }, cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(8000) }).then((r) => "HTTP " + r.status, () => "no answer") : "not set";
+      return new Response(JSON.stringify({
+        version: 5, adsbKey: !env?.ADSBLOL_KEY ? "not set" : keyRefused ? "refused by adsb.lol" : "set", positions: lastReply, resting: Date.now() < resumeAt,
+        positionsAge: savedAt ? Math.round((Date.now() - savedAt) / 1000) + " s" : "none", githubKey: g === "HTTP 200" ? "accepted" : g,
+      }, null, 1), { headers: { ...headers, "cache-control": "no-store" } });
+    }
+
     // The path one aircraft has flown today, passed straight through.
-    const hex = new URL(request.url).searchParams.get("path");
+    const hex = query.get("path");
     if (hex !== null) {
       if (!/^[0-9a-f]{6}$/.test(hex)) return fail(400, "Unknown aircraft");
       for (const kind of ["full", "recent"]) {
         try {
-          const r = await fetch(`https://api.adsb.lol/1/trace/${kind}/${hex}`, { headers: asker(env), cf: { cacheTtlByStatus: { "200-299": 120, "404": 120, "429": 60, "500-599": 0 }, cacheEverything: true }, signal: AbortSignal.timeout(10000) });
+          const r = await ask(`https://api.adsb.lol/1/trace/${kind}/${hex}`, env, { cacheTtlByStatus: { "200-299": 120, "300-599": 0 }, cacheEverything: true }, 10000);
           if (r.ok) return new Response(r.body, { headers: { ...headers, "cache-control": "public, max-age=60" } });
           if (r.status === 429) return fail(429, "Daily limit reached");
         } catch (e) { /* try the shorter one */ }

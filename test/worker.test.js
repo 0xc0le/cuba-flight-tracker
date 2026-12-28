@@ -26,3 +26,12 @@ test('uses the key, hides private identities, and rests when told to slow down',
     assert.deepEqual(JSON.parse(text).planes.map((p) => [p.id, p.hex, p.kind]), [['', '', 'private'], ['', 'ae0001', 'military']]); assert.doesNotMatch(text, /k1|N123AB|a1b2c3/);
   } finally { globalThis.fetch = real; Date.now = now; }
 });
+test('a refused key falls back, and the setup check gives nothing away', async () => {
+  const w = (await import('../relay/worker.js?refused')).default, real = globalThis.fetch, seen = [], env = { ADSBLOL_KEY: 'badkey', GITHUB_TOKEN: 'ghsecret' };
+  globalThis.fetch = async (u, o) => { seen.push([String(u), o.method || 'GET', o.headers['x-api-key']]); return String(u).includes('github') ? new Response('{}') : o.headers['x-api-key'] ? new Response('', { status: 401 }) : Response.json({ now: Date.now(), ac: [{ hex: 'aaaaaa', flight: 'AAL1', lat: 25, lon: -81, alt_baro: 9000 }] }); };
+  try {
+    const text = await (await w.fetch(new Request('https://x/?status'), env)).text(), d = JSON.parse(text);
+    assert.equal(d.adsbKey, 'refused by adsb.lol'); assert.equal(d.positions, 'HTTP 200'); assert.equal(d.githubKey, 'accepted'); assert.doesNotMatch(text, /badkey|ghsecret/);
+    assert.ok(seen.every(([, m]) => m === 'GET')); assert.equal(JSON.parse(await (await w.fetch(new Request('https://x/'), env)).text()).planes.length, 1);
+  } finally { globalThis.fetch = real; }
+});
