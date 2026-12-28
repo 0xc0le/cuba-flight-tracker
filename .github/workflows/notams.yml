@@ -1,0 +1,41 @@
+name: Check airspace notices
+# Runs after each flight update, but asks at most every two hours. Pulls are spaced three minutes apart, so it takes about ten minutes.
+on:
+  workflow_run:
+    workflows: [Track flights and publish]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/notams.yml']
+permissions:
+  contents: write
+concurrency:
+  group: notams
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read airspace notices
+        env:
+          FAA_NMS_ENV: production
+          FORCE: ${{ github.event_name != 'workflow_run' }}
+          FAA_PROD_CLIENT_ID: ${{ secrets.FAA_PROD_CLIENT_ID }}
+          FAA_PROD_CLIENT_SECRET: ${{ secrets.FAA_PROD_CLIENT_SECRET }}
+        run: node src/notams.js
+      - name: Save
+        run: |
+          [ -f public/data/notams.json ] || exit 0
+          git config user.name "flight-tracker"
+          git config user.email "flight-tracker@users.noreply.github.com"
+          git add public/data/notams.json
+          git diff --cached --quiet || (git commit -m "Update airspace notices" && git pull --rebase && git push)

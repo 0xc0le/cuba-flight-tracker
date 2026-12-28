@@ -68,3 +68,20 @@ test('a drawn area that only mentions a neighbouring zone is drawn, with its nam
   assert.equal(r.notices[0].title, 'Reserved military airspace: Giron Corridor'); assert.equal(r.notices[0].ring.length, 7);
   assert.equal(r.notices[0].intermittent, true); assert.equal(r.notices[0].zone, undefined); assert.equal(r.unread.length, 0);
 });
+test('the production run uses its own credentials, keeps the last good list on failure and rests between checks', async () => {
+  const { liveRun } = await import('../src/notams.js'); let ok = true, calls = 0;
+  const srv = http.createServer((q, r) => {
+    calls++;
+    if (q.url === '/v1/auth/token') { assert.equal(q.headers.authorization, 'Basic ' + Buffer.from('pid:psecret').toString('base64')); if (!ok) { r.writeHead(401); return r.end('{"client_id":"pid"}'); } return r.end('{"access_token":"tok9"}'); }
+    r.end(JSON.stringify({ data: { geojson: q.url.endsWith('=ZMA') ? [N({ effectiveEnd: '2099-01-01T00:00:00Z' })] : [] } }));
+  });
+  await new Promise((r) => srv.listen(0, r));
+  Object.assign(process.env, { FAA_PROD_CLIENT_ID: 'pid', FAA_PROD_CLIENT_SECRET: 'psecret' });
+  const o = { base: `http://localhost:${srv.address().port}`, spacing: 0 }, dir = await fs.mkdtemp(path.join(os.tmpdir(), 'live-'));
+  assert.equal((await liveRun(dir, Z, o)).notices.length, 1);
+  const n = calls; await liveRun(dir, Z, o); assert.equal(calls, n);
+  ok = false; const bad = await liveRun(dir, Z, { ...o, force: true });
+  assert.equal(bad.notices.length, 1); assert.match(bad.error, /401/);
+  assert.doesNotMatch(await fs.readFile(path.join(dir, 'notams.json'), 'utf8'), /psecret|tok9|client_id/);
+  srv.close();
+});

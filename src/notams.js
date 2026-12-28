@@ -101,9 +101,10 @@ export function parseNotams(features, zones, now = Date.now()) {
 const PROBES = ['location=ZMA&classification=DOMESTIC', 'location=ZMA&classification=INTERNATIONAL', 'location=ZMA&classification=FDC', 'location=ZMA&feature=AIRSPACE', 'latitude=24&longitude=-82.4&radius=90', 'location=MIA', 'location=MUHA', 'location=MUVR', 'location=MUHG', 'location=MUSC', 'location=MUCU'];
 
 export async function fetchNotams({ env = process.env.FAA_NMS_ENV, base, spacing, probes = [] } = {}) {
-  const id = (process.env.FAA_CLIENT_ID || '').trim(), secret = (process.env.FAA_CLIENT_SECRET || '').trim();
   if (!HOSTS[env]) throw new Error('FAA_NMS_ENV must be "test" or "production"');
-  if (!id || !secret) throw new Error('FAA_CLIENT_ID or FAA_CLIENT_SECRET is not set');
+  // Each system has its own credentials, so neither set is ever sent to the other host.
+  const pre = env === 'production' ? 'FAA_PROD_CLIENT_' : 'FAA_CLIENT_', id = (process.env[pre + 'ID'] || '').trim(), secret = (process.env[pre + 'SECRET'] || '').trim();
+  if (!id || !secret) throw new Error(`${pre}ID or ${pre}SECRET is not set`);
   const host = base || HOSTS[env], wait = spacing ?? SPACING[env];
   const auth = await fetch(`${host}/v1/auth/token`, { method: 'POST', redirect: 'error', headers: { authorization: 'Basic ' + Buffer.from(`${id}:${secret}`).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials', signal: AbortSignal.timeout(30000) });
   if (!auth.ok) throw new Error(`Sign-in failed: HTTP ${auth.status}`);              // never echo the reply: it can hold account details
@@ -142,9 +143,27 @@ export async function testRun(dir, zones, options) {
   return out;
 }
 
+// Production run. On failure the last good notices stay, with the reason beside them.
+const REST = 110 * 6e4;
+export async function liveRun(dir, zones, { force = false, ...options } = {}) {
+  const file = path.join(dir, 'notams.json'), old = await fs.readFile(file, 'utf8').then(JSON.parse).catch(() => null), now = Date.now();
+  if (!force && old?.tried && now - Date.parse(old.tried) < REST) { console.log('Checked recently, skipping.'); return old; }
+  let out;
+  try {
+    const { features, counts } = await fetchNotams({ ...options, env: 'production' });
+    out = { checked: iso(Date.now()), tried: iso(Date.now()), counts, ...parseNotams(features, zones) };
+  } catch (e) { out = { ...old, tried: iso(Date.now()), error: e.message }; }
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(file, JSON.stringify(out, null, 1));
+  console.log(out.error ? `Failed: ${out.error}` : `Worked: ${JSON.stringify(out.counts)}, ${out.notices.length} notices, ${out.review.length} to review`);
+  return out;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  if (process.env.FAA_NMS_ENV !== 'test') { console.log('NOTAM test is off.'); process.exit(0); }
   const { DATA_DIR } = await import('./collect.js');
   const map = JSON.parse(await fs.readFile(new URL('../public/map.json', import.meta.url), 'utf8'));
-  await testRun(DATA_DIR, map.zones.map((z) => z.name), { probes: PROBES });
+  const zones = map.zones.map((z) => z.name);
+  if (process.env.FAA_NMS_ENV === 'test') await testRun(DATA_DIR, zones, { probes: PROBES });
+  else if (process.env.FAA_NMS_ENV === 'production' && process.env.FAA_PROD_CLIENT_ID) await liveRun(DATA_DIR, zones, { force: process.env.FORCE === 'true' });
+  else console.log('Not set up, skipping.');
 }
