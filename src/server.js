@@ -4,14 +4,14 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collect, DATA_DIR } from './collect.js';
-import { collectAirspace } from './airspace.js';
+import { collectExtras } from './extras.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const PORT = Number(process.env.PORT || 8080);
 const EVERY = Number(process.env.POLL_HOURS || 4) * 3600e3;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.csv': 'text/csv; charset=utf-8' };
-const FILES = new Set(['index.html', 'app.js', 'style.css', 'events.json', 'airspace.js', 'map.json', 'notices.json', 'demo-normal.json', 'demo-halt.json']);
-const DATA = new Set(['data/summary.json', 'data/airspace.json', 'data/daily.csv']);
+const FILES = new Set(['index.html', 'app.js', 'style.css', 'events.json', 'airspace.js', 'internet.js', 'map.json', 'notices.json', 'demo-normal.json', 'demo-halt.json']);
+const DATA = new Set(['data/summary.json', 'data/airspace.json', 'data/internet.json', 'data/daily.csv']);
 
 http.createServer(async (req, res) => {
   const p = new URL(req.url, 'http://x').pathname.slice(1) || 'index.html';
@@ -32,7 +32,7 @@ async function tick() {
   try { last = Date.parse(JSON.parse(await fs.readFile(path.join(DATA_DIR, 'state.json'), 'utf8')).coverage.MUHA.through); } catch {}
   if (Date.now() - last < EVERY) return;
   busy = true; tried = Date.now();                 // after a failure, wait 30 min before retrying
-  await collectAirspace(DATA_DIR).catch((e) => console.error(e.message));
+  await collectExtras();
   try { await collect(); } catch (e) { console.error(e.message); } finally { busy = false; }
 }
 if (!process.env.AEROAPI_KEY) console.log('AEROAPI_KEY not set: serving the page without collecting.');

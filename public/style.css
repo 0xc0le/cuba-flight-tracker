@@ -38,3 +38,4 @@ details{background:var(--surface);border-radius:12px;padding:4px 16px;margin:12p
 .map .lab{fill:var(--ink);font-size:12px;paint-order:stroke;stroke:var(--sea);stroke-width:3px;stroke-linejoin:round;pointer-events:none}.map .zl{fill:var(--ink2);font-size:10px;pointer-events:none}.map .z{cursor:pointer}
 .airnow{margin:10px 0 0;max-width:62ch}.airlist{list-style:none;margin:10px 0 0;padding:0;font-size:14px}.airlist li{padding:8px 0;border-top:1px solid var(--grid)}.airlist span{color:var(--ink2)}
 .legend i.zone{background:transparent;border:1.5px dashed var(--ink2)}.legend i.up{background:color-mix(in srgb,var(--warning) 25%,transparent);border:2px solid var(--warning)}.legend i.route{height:0;border-top:2px dotted var(--ink2);border-radius:0;width:16px;vertical-align:middle}
+.legend i.typ{height:0;border-top:2px dashed var(--ink2);border-radius:0;width:16px;vertical-align:middle}#netnow b{display:inline-flex;align-items:center;gap:6px}

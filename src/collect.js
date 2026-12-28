@@ -4,7 +4,6 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AIRPORTS, RULES } from './config.js';
 import { analyze, toCsv } from './analyze.js';
-import { collectAirspace } from './airspace.js';
 
 const H = 3600e3, D = 24 * H;
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -155,4 +154,4 @@ export async function collect(now = Date.now()) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href)
-  collectAirspace(DATA_DIR).catch((e) => console.error(e.message)).then(() => collect()).catch((e) => { console.error(e.message); process.exit(1); });
+  collect().catch((e) => { console.error(e.message); process.exit(1); });

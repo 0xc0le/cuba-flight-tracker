@@ -38,6 +38,14 @@
     <ul class="airlist" id="airlist"></ul>
     <p class="sub" id="airnote"></p>
   </section>
+  <section id="net" hidden>
+    <h2>Cuba’s internet traffic</h2>
+    <p class="airnow" id="netnow"></p>
+    <div class="legend"><span><i style="background:var(--c1)"></i>Past 7 days</span><span><i class="typ"></i>Typical for that hour</span></div>
+    <div class="plot" id="netchart"></div>
+    <ol class="events" id="netout"></ol>
+    <p class="sub" id="netnote"></p>
+  </section>
   <section>
     <h2>Routes</h2>
     <div class="scroll"><table id="routes"></table></div>
@@ -64,5 +72,6 @@
 <div id="tip" class="tip" role="status" hidden></div>
 <script src="app.js"></script>
 <script src="airspace.js"></script>
+<script src="internet.js"></script>
 </body>
 </html>
