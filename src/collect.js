@@ -66,9 +66,9 @@ async function billedThisMonth(now) {
   return cost;
 }
 // Spread the budget over the month so it cannot run dry early.
-export function overPace(spent, now) {
+export function overPace(spent, now, slack = 0.15) {
   const d = new Date(now), days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-  return spent > LIMIT * d.getUTCDate() / days + 0.15;
+  return spent > (LIMIT - 0.35) * d.getUTCDate() / days + slack;
 }
 
 const slim = (f, airport) => ({
@@ -138,6 +138,7 @@ export async function collect(now = Date.now()) {
     const last = Date.parse(state.coverage[icao]?.through || 0);
     const saving = overPace(state.usage.spent, now);   // ahead of budget: Havana landings only
     if (!a.primary && (saving || now - last < 20 * H)) continue;
+    if (a.primary && overPace(state.usage.spent, now, 0.22) && now - last < 3.5 * H) continue;   // well ahead of budget: every 4 hours, so the money lasts the month
     try { await collectAirport(icao, now, store, state, saving, every); }
     catch (e) { missed.push(a.city); if (a.primary) primaryFailed = true; errors.push(`${a.iata}: ${e.message}`); if (e instanceof BudgetError) break; }
   }

@@ -112,7 +112,7 @@ test('a full month stays under the limit, even with constant re-runs', async () 
     cost[every] = paid * 0.005;
     console.log(`simulated month, run every ${every}h: $${cost[every].toFixed(2)}, last good run ${last}`);
     assert.ok(cost[every] <= 4.5 + 1e-9);
-    if (every === 4) assert.match(last, /^2027-01-31/);                          // normal schedule lasts all month
+    assert.match(last, /^2027-01-31/);                                           // either schedule lasts all month
   }
   srv.close();
 });
