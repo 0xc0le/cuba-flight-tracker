@@ -28,20 +28,22 @@
   let P = null;                       // null = not loaded yet, false = unavailable, array = positions
   const callsign = (id) => { const m = /^([A-Z][A-Z0-9])(\d+)$/.exec(id || ''); return m && ICAO[m[1]] ? ICAO[m[1]] + m[2] : null; };
   const inside = ([x, y], r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
-  let goodAt = 0, misses = 0, retry;    // one failed request must not empty the map: the last positions stay for 3 minutes
+  let goodAt = 0, asOf = '', misses = 0, why = '', retry;    // one failed request must not empty the map: the last positions stay for 3 minutes
   async function planes() {
     clearTimeout(retry); if (document.hidden) return;
     try {
-      const d = await (await fetch(RELAY, { signal: AbortSignal.timeout(12000) })).json();
-      if (!Array.isArray(d.planes) || Date.now() - Date.parse(d.time) > 3 * 60e3) throw 0;
+      // The relay itself refuses to send positions over 3 minutes old, so the visitor's clock doesn't matter here.
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 15000), res = await fetch(RELAY, { signal: c.signal, cache: 'no-store' }).catch((e) => { throw c.signal.aborted ? 'the feed took too long to answer' : navigator.onLine === false ? 'this device is offline' : 'the browser could not reach the feed, which can mean an ad blocker or privacy setting is blocking it'; });
+      const d = await res.json().catch(() => null); clearTimeout(t);
+      if (!Array.isArray(d?.planes)) throw res.status === 429 ? 'the daily limit has been reached' : `the feed answered with error ${res.status}`;
       const mine = new Map(S.board.map((r) => [callsign(r.ident), r.ident]));
       P = d.planes.filter((p) => mine.has(p.id) && Number.isFinite(p.lat) && Number.isFinite(p.lon) && !(p.age > 120)).map((p) => ({ ...p, ident: mine.get(p.id) }));
       src = d.source || ''; full = !d.partial && d.planes.some((p) => p.kind);
       O = d.planes.filter((p) => !mine.has(p.id) && Number.isFinite(p.lat) && Number.isFinite(p.lon) && !(p.age > (p.kind === 'military' ? 600 : 120))).map((p) => ({ ...p, name: p.kind === 'military' ? 'Military aircraft' : p.kind === 'private' ? 'Private or other aircraft' : p.id }));
-      goodAt = Date.parse(d.time); misses = 0;
-    } catch {
-      misses++;
-      if (goodAt ? Date.now() - goodAt > 3 * 60e3 : misses > 2) { P = false; O = []; }
+      goodAt = Date.now(); asOf = d.time; misses = 0;
+    } catch (e) {
+      misses++; why = typeof e === 'string' ? e : 'the page hit an error (' + String(e?.message || e).slice(0, 90) + ')';
+      if (goodAt ? Date.now() - goodAt > 3 * 60e3 : misses > 1) { P = false; O = []; }
       if (misses <= 4) retry = setTimeout(planes, 6000);
     }
     if (!touch.size) draw();
@@ -123,7 +125,7 @@
       s += `<g>${icon_(p, a, b, 1.15, 'var(--c1)')}<circle class="z" data-i="${i}" data-p="${seenHere.length + j}" cx="${a}" cy="${b}" r="18" fill="transparent"/><text class="lab" x="${a + (a > W - 80 ? -13 : 13)}" y="${b - 8}" text-anchor="${a > W - 80 ? 'end' : 'start'}" font-weight="600">${esc(p.ident)}</text></g>`;
     }
     el.innerHTML = s + '</svg>';
-    $('airplanes').innerHTML = (Array.isArray(P) && misses ? `Positions from ${time(new Date(goodAt).toISOString())} ET, reconnecting. ` : '') + (P === null ? 'Loading live positions.' : P === false ? 'Live plane positions are unavailable right now. The page keeps trying.' :
+    $('airplanes').innerHTML = (Array.isArray(P) && misses ? `Positions from ${time(asOf)} ET, reconnecting. ` : '') + (P === null ? 'Loading live positions.' : P === false ? `Live plane positions are unavailable right now: ${esc(why)}. The page keeps trying.` :
       (P.length ? `<b>Live now:</b> ${P.map((p) => `${live(p.ident)} at ${alt(p)}${where(p) ? ', ' + where(p) : ''}`).join('; ')}. ` : 'No tracked Havana flight is showing right now. ') +
       (full && F && $('others').checked ? (() => { const l = others.filter((p) => inside([p.lon, p.lat], F.ring)), air = [...new Set(l.filter((p) => p.id).map((p) => p.id))].sort(); return `<b>In Cuban airspace now:</b> ${l.length ? `${l.length} other aircraft${air.length ? ` (${air.slice(0, 12).map(esc).join(', ')}${l.length > Math.min(12, air.length) ? ' and more' : ''})` : ''}` : 'no other aircraft showing'}. `; })() : '') +
       (/fi/.test(src) ? 'Positions: <a href="https://adsb.fi">adsb.fi</a>. Flown paths' : 'Positions and flown paths') + ': <a href="https://adsb.lol">adsb.lol</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>. Coverage near Cuba has gaps, so a missing plane doesn’t mean a cancelled flight.');
