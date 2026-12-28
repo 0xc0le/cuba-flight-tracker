@@ -1,7 +1,7 @@
 name: Track flights and publish
 on:
   schedule:
-    - cron: '23 * * * *'   # hourly since Dec 28, 2026, but GitHub often skips runs, so relay/worker.js also starts this; '23 */4 * * *' is the quieter 4-hour schedule
+    - cron: '23 * * * *'   # hourly since Dec 28 2026, but GitHub often skips runs, so relay/worker.js also starts this; '23 */4 * * *' is the quieter 4-hour schedule
   workflow_dispatch:
   push:
     branches: [main]
