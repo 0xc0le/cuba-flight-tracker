@@ -1,4 +1,4 @@
-# Cuba Sitrep
+# Cuba SITREP
 
 Tracks regular airline flights from the contiguous US into Cuba, charts the daily trend, and tells you when US service to Havana stops. No packages to install: plain Node 20+.
 
