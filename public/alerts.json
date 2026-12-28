@@ -1,10 +1,10 @@
 {
   "_help": "Updated by a scheduled check. checked = last time the State Department and embassy pages were confirmed. embassyStaff is 'none found', 'authorized departure' or 'ordered departure'. Times are UTC, dates are YYYY-MM-DD.",
-  "checked": "2026-12-28T06:53:00Z",
+  "checked": "2026-12-28T12:16:00Z",
   "advisory": { "level": 2, "issued": "2025-05-07", "reason": "Crime and unreliable electrical power", "url": "https://travel.state.gov/en/international-travel/travel-advisories/cuba.html" },
   "embassyStaff": "none found",
   "alerts": [
-    {"date": "2026-12-28", "title": "Security alert", "detail": "Issued after the US strike on Havana. Open the embassy page for its current instructions to US citizens.", "url": "https://cu.usembassy.gov/security-alert-u-s-embassy-havana-december-28-2026/"},
+    {"date": "2026-12-28", "title": "Security alert", "detail": "US citizens in Cuba are told to shelter in place, keep a low profile and avoid crowds. Routine services are suspended through Jan 1; emergency help stays available.", "url": "https://cu.usembassy.gov/security-alert-u-s-embassy-havana-december-28-2026/"},
     { "date": "2026-12-21", "title": "Holiday hours", "detail": "Routine services close Dec 23–25 and Dec 30–Jan 1. Emergency help for US citizens stays available.", "url": "https://cu.usembassy.gov/routine-message-u-s-embassy-havana-cuba-holiday-hours/" },
     { "date": "2026-12-17", "title": "Demonstration alert", "detail": "Warns of a Dec 18 demonstration outside the embassy, with more police and traffic disruption.", "url": "https://cu.usembassy.gov/demonstration-alert-u-s-embassy-havana-cuba-december-18-2026/" },
     { "date": "2026-12-03", "title": "Health alert", "detail": "Warns of dengue, chikungunya and Oropouche in Cuba. Pregnant travelers are told to reconsider trips.", "url": "https://cu.usembassy.gov/health-alert-u-s-embassy-havana-cuba-december-3-2026/" }
