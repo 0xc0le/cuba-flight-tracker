@@ -69,7 +69,7 @@
     for (const t of T?.tfrs || []) for (const r of t.rings) s += `<path class="z" data-i="${tip(`<b>FAA ${esc(t.id)}</b>, temporary restriction<br>${esc(t.title)}`)}" d="${path(r)}" fill="var(--c5)" fill-opacity=".22" stroke="var(--c5)" stroke-width="1.5"/>`;
     for (const z of zones) {
       const [a, b] = z.name === 'W-174B' ? [-83.6, 24.55] : mid(z.ring);
-      if (z.n) s += `<text class="lab" x="${X(a)}" y="${Y(b) + 4}" text-anchor="middle" font-weight="600">${esc(z.name)}</text>`;
+      if (z.n && (straits || !z.n.standing)) s += `<text class="lab" x="${X(a)}" y="${Y(b) + 4}" text-anchor="middle" font-weight="600">${esc(z.name)}</text>`;
       else if (straits && z.type === 'W' && !['W-174E', 'W-174H', 'W-174F', 'W-174G', 'W-465D', 'W-465A'].includes(z.name) && a > x0 + .3 && a < x1 - .3 && b < y1 - .1) s += `<text class="zl" x="${X(a)}" y="${Y(b) + 3}" text-anchor="middle">${esc(z.name)}</text>`;
     }
     const where = (p) => { if (F && B && inside([p.lon, p.lat], F.ring)) return 'inside the area US airlines are barred from'; const z = zones.find((z) => z.n && inside([p.lon, p.lat], z.ring)); return z ? `within the ${z.name} outline (${z.n.state === 'on' ? 'active' : 'scheduled'})` : ''; };
