@@ -10,36 +10,48 @@ const LEVEL = {
   normal: ['Flying normally', '--good', 'ok'], learning: ['Flying', '--good', 'ok'], reduced: ['Reduced', '--warning', 'down'],
   sharp: ['Sharp drop', '--serious', 'down'], halted: ['Halted', '--critical', 'stop'], ceased: ['Ceased', '--critical', 'stop'],
   unknown: ['Not enough data', '--ink2', 'q'], stale: ['Data out of date', '--ink2', 'q'],
+  banned: ['Suspended', '--critical', 'stop'], afterban: ['Not yet resumed', '--warning', 'down'],
 };
 const demo = new URLSearchParams(location.search).get('demo');
-let S, EV = [];
+let S, EV = [], BANS = [];
+// A notice that bars US airlines from Havana: in force now, or over with no US landing recorded since it began.
+const ban = (now = Date.now()) => {
+  const by = (a, b) => b.end.localeCompare(a.end), on = BANS.filter((n) => Date.parse(n.start) <= now && now < Date.parse(n.end)).sort(by)[0];
+  if (on) return { ...on, active: true };
+  const last = BANS.filter((n) => Date.parse(n.end) <= now).sort(by)[0], L = S.status.lastLanding;
+  return last && !(L && Date.parse(L.t) > Date.parse(last.start)) ? { ...last, active: false } : null;
+};
+const barred = (r) => ['scheduled', 'due'].includes(r.state) && BANS.some((n) => Date.parse(r.t) >= Date.parse(n.start) && Date.parse(r.t) < Date.parse(n.end));
+const loadBans = async () => { BANS = ((await get('notices.json')).notices || []).filter((n) => n.level === 'closed' && n.bars === 'havana'); };
 
 async function get(u) { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return r.json(); }
 (async () => {
   try { S = await get(demo ? `demo-${demo === 'halt' ? 'halt' : 'normal'}.json` : 'data/summary.json'); } catch { $('empty').hidden = false; return; }
-  if (!S.demo) EV = await get('events.json').catch(() => []);
+  if (!S.demo) { EV = await get('events.json').catch(() => []); await loadBans().catch(() => {}); }
   $('main').hidden = false;
   if (S.demo) { $('demo').hidden = false; $('demolinks').innerHTML = `Show <a href="?demo=normal">normal</a>, <a href="?demo=halt">halt</a> or <a href="?">live</a>.`; $('csv').hidden = true; }
   $('scope').onchange = $('range').onchange = charts;
   head(); tables(); charts(); countdown(); setInterval(countdown, 1000);
   let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; charts(); } });
-  if (!S.demo) setInterval(async () => { try { S = await get('data/summary.json'); head(); tables(); charts(); countdown(); } catch {} }, 10 * 60e3);
+  if (!S.demo) setInterval(async () => { try { S = await get('data/summary.json'); await loadBans().catch(() => {}); head(); tables(); charts(); countdown(); } catch {} }, 10 * 60e3);
 })();
 
 function head() {
   const s = S.status, age = S.demo ? 0 : (Date.now() - Date.parse(S.asOf)) / H;
   $('asof').textContent = S.asOf ? `Data through ${time(S.asOf)} ET` : '';
-  const stale = age > 14, key = stale ? 'stale' : s.level;
+  const B = S.demo ? null : ban(), known = ['halted', 'ceased'].includes(s.level) && age <= 14;
+  const stale = age > 14, key = B?.active ? 'banned' : B && !known ? 'afterban' : stale ? 'stale' : s.level;
   const [name, col, ic] = LEVEL[key] || LEVEL.unknown;
-  const reason = stale ? `The last successful update was ${Math.floor(age)} hours ago, so this page cannot tell whether flights are still operating. Last known status: ${LEVEL[s.level][0].toLowerCase()}.` : s.reason;
+  const src = ['banned', 'afterban'].includes(key) && /^https:/.test(B.url || '') ? ` <a href="${esc(B.url)}">Source</a>` : '';
+  const reason = key === 'banned' ? `The FAA has barred US airlines from Cuban airspace until ${time(B.end)} ET. It can be extended or lifted early. The latest flight data is from ${time(S.asOf)} ET.` : key === 'afterban' ? `The FAA ban on US airlines was due to end ${time(B.end)} ET. No US landing in Havana has been recorded since it began. Check whether it was extended.` : stale ? `The last successful update was ${Math.floor(age)} hours ago, so this page cannot tell whether flights are still operating. Last known status: ${LEVEL[s.level][0].toLowerCase()}.` : s.reason;
   $('status').style.setProperty('--s', `var(${col})`);
-  $('status').innerHTML = `<p class="lvl" style="margin:0">${icon(ic, col)}${name}</p><p>${esc(reason)}</p>` + ((S.missed || S.errors)?.length ? `<p class="sub">${S.missed ? `FlightAware didn’t return data for ${esc(S.missed.join(', '))} in the latest update.` : 'Some smaller airports didn’t load in the latest update.'} The next run tries again.</p>` : '');
+  $('status').innerHTML = `<p class="lvl" style="margin:0">${icon(ic, col)}${name}</p><p>${esc(reason)}${src}</p>` + ((S.missed || S.errors)?.length ? `<p class="sub">${S.missed ? `FlightAware didn’t return data for ${esc(S.missed.join(', '))} in the latest update.` : 'Some smaller airports didn’t load in the latest update.'} The next run tries again.</p>` : '');
   const L = s.lastLanding;
   const f = (label, big, small) => `<div><span>${label}</span><b>${big}</b><small>${small}</small></div>`;
   $('facts').innerHTML =
     f('Last US landing', L ? time(L.t, { hour: 'numeric', minute: '2-digit' }) : '–', L ? `${time(L.t, { weekday: 'short', month: 'short', day: 'numeric' })}, ${esc(L.carrier)} ${esc(L.ident)} from ${esc(L.from)}` : 'None on record') +
     f('Last 24 hours', s.last24 ?? '–', s.baseline != null ? `Typical day: ${s.baseline}` : 'Typical day not known yet') +
-    f('Listed, next 24 hours', s.next24 ?? '–', 'Airlines can still cancel these') +
+    f('Listed, next 24 hours', s.next24 ?? '–', B?.active ? 'As last reported. Any due during the FAA ban can’t fly' : 'Airlines can still cancel these') +
     f('From other countries', s.foreign24 ?? '–', 'Havana, last 24 hours');
 }
 
@@ -51,12 +63,16 @@ function countdown() {
   const next = open.find((r) => Date.parse(r.t) > now), late = open.filter((r) => Date.parse(r.t) <= now).at(-1);
   const old = !S.demo && now - Date.parse(S.asOf) > 14 * H;
   const id = (r) => S.demo ? esc(r.ident) : live(r.ident);
+  const p = (n) => String(n).padStart(2, '0'), clock = (t) => { const s = Math.floor((Date.parse(t) - now) / 1000); return `<p class="cd" role="timer" aria-live="off">${Math.floor(s / 3600)}h ${p(Math.floor(s / 60) % 60)}m ${p(s % 60)}s</p>`; };
+  const B = S.demo ? null : ban(now), flip = countdown.was !== undefined && countdown.was !== !!B?.active;
+  countdown.was = !!B?.active; if (flip) { head(); tables(); }
   let html;
-  if (next) {
-    const s = Math.floor((Date.parse(next.t) - now) / 1000), p = (n) => String(n).padStart(2, '0');
-    html = `<p>Next US flight due into Havana</p><p class="cd" role="timer" aria-live="off">${Math.floor(s / 3600)}h ${p(Math.floor(s / 60) % 60)}m ${p(s % 60)}s</p><p class="sub">${esc(next.carrier)} ${id(next)} from ${esc(next.from)}, ${next.state === 'en route' ? 'in the air, ' : ''}landing ${time(next.t)} ET. ${old ? 'This listing is out of date.' : next.state === 'en route' ? '' : 'The airline can still cancel it.'}</p>`;
+  if (B?.active) html = `<p>FAA ban on US flights to Cuba is due to end in</p>${clock(B.end)}<p class="sub">${time(B.end)} ET. Flights may not resume then. The ban can be extended, and airlines may cancel later flights too.</p>`;
+  else if (B) html = `<p><b>Next US flight uncertain</b></p><p class="sub">The FAA ban was due to end ${time(B.end)} ET, but no US flight has been recorded landing since it began.${next ? ` The next one listed is ${id(next)}, due ${time(next.t)} ET.` : ''}</p>`;
+  else if (next) {
+    html = `<p>Next US flight due into Havana</p>${clock(next.t)}<p class="sub">${esc(next.carrier)} ${id(next)} from ${esc(next.from)}, ${next.state === 'en route' ? 'in the air, ' : ''}landing ${time(next.t)} ET. ${old ? 'This listing is out of date.' : next.state === 'en route' ? '' : 'The airline can still cancel it.'}</p>`;
   } else html = `<p><b>${old ? 'Next flight unknown' : 'No upcoming US flight listed'}</b></p><p class="sub">${old ? 'The flight data is out of date.' : 'None is on the Havana board for the next 24 hours as of the last update.'}</p>`;
-  if (late) html += `<p class="sub">${id(late)} was due ${time(late.t)} ET. The next update will show whether it landed.</p>`;
+  if (late && !B) html += `<p class="sub">${id(late)} was due ${time(late.t)} ET. The next update will show whether it landed.</p>`;
   if (el.dataset.k !== html) { // keep links tappable: only the timer text changes each second
     const cd = el.querySelector('.cd'), t = /<p class="cd"[^>]*>([^<]*)/.exec(html), rest = html.replace(/(<p class="cd"[^>]*>)[^<]*/, '$1');
     if (cd && t && el.dataset.r === rest) cd.textContent = t[1]; else el.innerHTML = html;
@@ -128,7 +144,7 @@ function hover(el, data, F, html) {
 }
 addEventListener('scroll', () => { $('tip').hidden = true; }, { passive: true });
 
-const ST = { flying: ['ok', '--good', 'Flying'], stopped: ['stop', '--critical', 'Stopped'], unclear: ['q', '--ink2', 'Unclear'], once: ['q', '--ink2', 'Seen once'], quiet: ['down', '--warning', 'Overdue'], landed: ['ok', '--good', 'Landed'], cancelled: ['stop', '--critical', 'Cancelled'], 'no arrival': ['q', '--ink2', 'No arrival'], scheduled: ['', '', 'Scheduled'], due: ['', '', 'Due'], 'en route': ['', '', 'En route'] };
+const ST = { flying: ['ok', '--good', 'Flying'], stopped: ['stop', '--critical', 'Stopped'], unclear: ['q', '--ink2', 'Unclear'], once: ['q', '--ink2', 'Seen once'], quiet: ['down', '--warning', 'Overdue'], landed: ['ok', '--good', 'Landed'], cancelled: ['stop', '--critical', 'Cancelled'], barred: ['stop', '--critical', 'Barred by FAA'], 'no arrival': ['q', '--ink2', 'No arrival'], scheduled: ['', '', 'Scheduled'], due: ['', '', 'Due'], 'en route': ['', '', 'En route'] };
 const st = (k) => { const [i, c, t] = ST[k]; return `<span class="st">${i ? icon(i, c) : ''}${t}</span>`; };
 // Board flight number -> FlightAware live page, which uses three-letter airline codes.
 const ICAO = { AA: 'AAL', DL: 'DAL', WN: 'SWA', B6: 'JBU', UA: 'UAL' };
@@ -136,7 +152,7 @@ const live = (id) => { const m = /^([A-Z][A-Z0-9])(\d+)$/.exec(id || ''); return
 function tables() {
   $('routes').innerHTML = S.routes.length ? `<thead><tr><th>Route</th><th>Airline</th><th>Status</th><th class="n">Past 7 days</th><th class="n">7 before</th><th>Last landing</th></tr></thead><tbody>` + S.routes.map((r) => `<tr><td>${esc(r.from)}–${esc(r.to)}</td><td>${esc(r.carrier)}</td><td>${st(r.state)}</td><td class="n">${r.week ?? '–'}</td><td class="n">${r.prevWeek ?? '–'}</td><td>${time(r.last, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td></tr>`).join('') + '</tbody>' : '<tbody><tr><td>No regular US routes on record yet.</td></tr></tbody>';
   $('foreign').innerHTML = S.foreign?.length ? `<thead><tr><th>Airline</th><th>Status</th><th class="n">Past 7 days</th><th>Last landing</th><th>From</th></tr></thead><tbody>` + S.foreign.map((r) => `<tr><td>${esc(r.airline)}</td><td>${st(r.state)}</td><td class="n">${r.week ?? '–'}</td><td>${time(r.last, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td><td>${r.from.map(esc).join(', ')}</td></tr>`).join('') + '</tbody>' : '<tbody><tr><td>None on record yet.</td></tr></tbody>';
-  $('board').innerHTML = S.board.length ? `<thead><tr><th>Arrival</th><th>Flight</th><th>From</th><th>Status</th></tr></thead><tbody>` + S.board.map((r) => `<tr><td>${time(r.t, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</td><td>${S.demo ? esc(r.ident) : live(r.ident)}</td><td>${esc(r.from)}</td><td>${st(r.state)}</td></tr>`).join('') + '</tbody>' : '<tbody><tr><td>No flights listed in this window.</td></tr></tbody>';
+  $('board').innerHTML = S.board.length ? `<thead><tr><th>Arrival</th><th>Flight</th><th>From</th><th>Status</th></tr></thead><tbody>` + S.board.map((r) => `<tr><td>${time(r.t, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</td><td>${S.demo ? esc(r.ident) : live(r.ident)}</td><td>${esc(r.from)}</td><td>${st(!S.demo && barred(r) ? 'barred' : r.state)}</td></tr>`).join('') + '</tbody>' : '<tbody><tr><td>No flights listed in this window.</td></tr></tbody>';
   const cs = Object.keys(COLORS).filter((c) => S.daily.havana.some((r) => r.regular[c]));
   $('daily').innerHTML = `<thead><tr><th>Havana</th>${cs.map((c) => `<th class="n">${c}</th>`).join('')}<th class="n">Total</th><th class="n">Charter, cargo</th><th class="n">Other countries</th><th class="n">7-day avg</th></tr></thead><tbody>` + [...S.daily.havana].reverse().map((r) => `<tr><td>${dlabel(r.day)}${r.complete ? '' : ' (partial)'}</td>${cs.map((c) => `<td class="n">${r.regular[c] || 0}</td>`).join('')}<td class="n">${r.total}</td><td class="n">${r.other}</td><td class="n">${r.foreign}</td><td class="n">${r.avg7 ?? '–'}</td></tr>`).join('') + '</tbody>';
 }

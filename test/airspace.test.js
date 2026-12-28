@@ -13,5 +13,5 @@ test('every notice points at a known zone and has valid times', async () => {
   const j = async (f) => JSON.parse(await fs.readFile(new URL('../public/' + f, import.meta.url)));
   const names = (await j('map.json')).zones.map((z) => z.name), { checked, notices } = await j('notices.json');
   assert.ok(Date.parse(checked));
-  for (const n of notices) { assert.ok(n.ring || names.includes(n.zone), n.id); assert.ok(Date.parse(n.start) < Date.parse(n.end)); assert.ok(['warning', 'closed'].includes(n.level)); }
+  for (const n of notices) { assert.ok(n.ring || names.includes(n.zone) || (n.bars === 'havana' && n.level === 'closed' && n.title), n.id); assert.ok(Date.parse(n.start) < Date.parse(n.end)); assert.ok(['warning', 'closed'].includes(n.level)); }
 });

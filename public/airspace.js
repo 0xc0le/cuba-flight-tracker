@@ -78,15 +78,15 @@
     };
     svg.onpointerleave = (e) => { if (e.pointerType === 'mouse') box.hidden = true; };
 
-    const on = cur.filter((n) => n.state === 'on'), soon = cur.filter((n) => n.state === 'soon'), closed = cur.filter((n) => n.level === 'closed');
+    const on = cur.filter((n) => n.state === 'on'), soon = cur.filter((n) => n.state === 'soon'), closed = cur.filter((n) => n.level === 'closed' && n.state === 'on');
     const age = N ? (now - Date.parse(N.checked)) / 3600e3 : Infinity, names = (l) => [...new Set(l.map((n) => n.zone || n.title || n.id))].map(esc).join(', ');
     $('airnow').innerHTML = !N ? 'The list of activation notices could not be loaded.' :
-      (on.length ? `<b>${names(on)} active now</b>, until ${time(on[0].end)} ET. ` : soon.length ? `<b>${names(soon)} scheduled</b>, ${span(soon[0])}. ` : age > 24 ? '<b>Activation status unknown.</b> ' : '<b>No activation notice on file for now.</b> ') +
-      (closed.length ? 'At least one notice bars airlines.' : age > 24 ? '' : 'No notice on file bars airlines from Cuba.');
+      (closed.length ? `<b>${names(closed)}</b> until ${time(closed[0].end)} ET.` : on.length ? `<b>${names(on)} active now</b>, until ${time(on[0].end)} ET. ` : soon.length ? `<b>${names(soon)} scheduled</b>, ${span(soon[0])}. ` : age > 24 ? '<b>Activation status unknown.</b> ' : '<b>No activation notice on file for now.</b> ') +
+      (closed.length ? '' : age > 24 ? '' : 'No notice on file bars airlines from Cuba.');
     const leg = P?.length ? ['<span><i style="background:var(--c1)"></i>Tracked flight</span>'] : [];
-    if (on.length) leg.push('<span><i style="background:var(--warning)"></i>Active warning</span>');
+    if (on.some((n) => n.level !== 'closed')) leg.push('<span><i style="background:var(--warning)"></i>Active warning</span>');
     if (soon.length) leg.push('<span><i class="up"></i>Scheduled warning</span>');
-    if (closed.length) leg.push('<span><i style="background:var(--critical)"></i>Airlines barred</span>');
+    if (closed.some((n) => n.zone || n.ring)) leg.push('<span><i style="background:var(--critical)"></i>Airlines barred</span>');
     if (T?.tfrs.length) leg.push('<span><i style="background:var(--c5)"></i>Temporary restriction</span>');
     $('maplegend').innerHTML = leg.join('') + '<span><i class="zone"></i>Zone with no current notice</span><span><i class="route"></i>Direct line to Havana</span>';
     $('airlist').innerHTML = [...cur, ...all.filter((n) => n.state === 'past').slice(-2).reverse()].map((n) => `<li><b>${esc(n.zone || n.title || '')}</b> ${{ on: 'Active now', soon: 'Scheduled', past: 'Ended' }[n.state]}<br><span>${span(n)}${n.altitude ? `, ${esc(n.altitude)}` : ''}. Notice ${esc(n.id)}. ${/^https:/.test(n.url || '') ? `<a href="${esc(n.url)}">Source</a>` : ''}</span></li>`).join('') +
