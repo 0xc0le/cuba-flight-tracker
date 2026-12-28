@@ -1,9 +1,9 @@
 {
  "note": "Connection test against a pre-production system. May contain test notices. Not for use.",
- "ran": "2026-12-28T04:04:44.881Z",
+ "ran": "2026-12-28T04:18:09.924Z",
  "ok": true,
  "counts": {
-  "ZMA": 50,
+  "ZMA": 52,
   "MUFH": 1,
   "KICZ": 16
  },
@@ -345,16 +345,24 @@
    "end": "2026-12-28T11:59:00Z",
    "level": "warning",
    "altitude": "5,000 ft to 35,000 ft"
+  },
+  {
+   "id": "12/945",
+   "zone": "W-174C",
+   "start": "2026-12-29T04:01:00Z",
+   "end": "2026-12-29T11:59:00Z",
+   "level": "warning",
+   "altitude": "5,000 ft to 35,000 ft"
   }
  ],
  "review": 0,
  "unread": [],
  "probes": {
-  "location=ZMA&classification=DOMESTIC": 10,
-  "location=ZMA&classification=INTERNATIONAL": 27,
+  "location=ZMA&classification=DOMESTIC": 11,
+  "location=ZMA&classification=INTERNATIONAL": 28,
   "location=ZMA&classification=FDC": 13,
-  "location=ZMA&feature=AIRSPACE": 13,
-  "latitude=24&longitude=-82.4&radius=90": 88,
+  "location=ZMA&feature=AIRSPACE": 14,
+  "latitude=24&longitude=-82.4&radius=90": 90,
   "location=MIA": 191,
   "location=MUHA": 1,
   "location=MUVR": 1,
