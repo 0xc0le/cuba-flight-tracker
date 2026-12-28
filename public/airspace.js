@@ -28,8 +28,9 @@
   let P = null;                       // null = not loaded yet, false = unavailable, array = positions
   const callsign = (id) => { const m = /^([A-Z][A-Z0-9])(\d+)$/.exec(id || ''); return m && ICAO[m[1]] ? ICAO[m[1]] + m[2] : null; };
   const inside = ([x, y], r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+  let goodAt = 0, misses = 0, retry;    // one failed request must not empty the map: the last positions stay for 3 minutes
   async function planes() {
-    if (document.hidden) return;
+    clearTimeout(retry); if (document.hidden) return;
     try {
       const d = await (await fetch(RELAY, { signal: AbortSignal.timeout(12000) })).json();
       if (!Array.isArray(d.planes) || Date.now() - Date.parse(d.time) > 3 * 60e3) throw 0;
@@ -37,7 +38,12 @@
       P = d.planes.filter((p) => mine.has(p.id) && Number.isFinite(p.lat) && Number.isFinite(p.lon) && !(p.age > 120)).map((p) => ({ ...p, ident: mine.get(p.id) }));
       src = d.source || ''; full = !d.partial && d.planes.some((p) => p.kind);
       O = d.planes.filter((p) => !mine.has(p.id) && Number.isFinite(p.lat) && Number.isFinite(p.lon) && !(p.age > (p.kind === 'military' ? 600 : 120))).map((p) => ({ ...p, name: p.kind === 'military' ? 'Military aircraft' : p.kind === 'private' ? 'Private or other aircraft' : p.id }));
-    } catch { P = false; O = []; }
+      goodAt = Date.parse(d.time); misses = 0;
+    } catch {
+      misses++;
+      if (goodAt ? Date.now() - goodAt > 3 * 60e3 : misses > 2) { P = false; O = []; }
+      if (misses <= 4) retry = setTimeout(planes, 6000);
+    }
     if (!touch.size) draw();
   }
 
@@ -117,10 +123,10 @@
       s += `<g>${icon_(p, a, b, 1.15, 'var(--c1)')}<circle class="z" data-i="${i}" data-p="${seenHere.length + j}" cx="${a}" cy="${b}" r="18" fill="transparent"/><text class="lab" x="${a + (a > W - 80 ? -13 : 13)}" y="${b - 8}" text-anchor="${a > W - 80 ? 'end' : 'start'}" font-weight="600">${esc(p.ident)}</text></g>`;
     }
     el.innerHTML = s + '</svg>';
-    $('airplanes').innerHTML = P === null ? 'Loading live positions.' : P === false ? 'Live plane positions are unavailable right now.' :
+    $('airplanes').innerHTML = (Array.isArray(P) && misses ? `Positions from ${time(new Date(goodAt).toISOString())} ET, reconnecting. ` : '') + (P === null ? 'Loading live positions.' : P === false ? 'Live plane positions are unavailable right now. The page keeps trying.' :
       (P.length ? `<b>Live now:</b> ${P.map((p) => `${live(p.ident)} at ${alt(p)}${where(p) ? ', ' + where(p) : ''}`).join('; ')}. ` : 'No tracked Havana flight is showing right now. ') +
       (full && F && $('others').checked ? (() => { const l = others.filter((p) => inside([p.lon, p.lat], F.ring)), air = [...new Set(l.filter((p) => p.id).map((p) => p.id))].sort(); return `<b>In Cuban airspace now:</b> ${l.length ? `${l.length} other aircraft${air.length ? ` (${air.slice(0, 12).map(esc).join(', ')}${l.length > Math.min(12, air.length) ? ' and more' : ''})` : ''}` : 'no other aircraft showing'}. `; })() : '') +
-      (/fi/.test(src) ? 'Positions: <a href="https://adsb.fi">adsb.fi</a>. Flown paths' : 'Positions and flown paths') + ': <a href="https://adsb.lol">adsb.lol</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>. Coverage near Cuba has gaps, so a missing plane doesn’t mean a cancelled flight.';
+      (/fi/.test(src) ? 'Positions: <a href="https://adsb.fi">adsb.fi</a>. Flown paths' : 'Positions and flown paths') + ': <a href="https://adsb.lol">adsb.lol</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>. Coverage near Cuba has gaps, so a missing plane doesn’t mean a cancelled flight.');
     $('zout').disabled = V.w >= Math.min(LIMIT[2] - LIMIT[0], (LIMIT[3] - LIMIT[1]) / (h / W * FLAT)) - .01; $('zin').disabled = V.w <= 1.21;
     if (mapOnly === true) return;
     card();
