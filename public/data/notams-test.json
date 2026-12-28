@@ -1,9 +1,9 @@
 {
  "note": "Connection test against a pre-production system. May contain test notices. Not for use.",
- "ran": "2026-12-28T11:56:15.317Z",
+ "ran": "2026-12-28T12:33:36.856Z",
  "ok": true,
  "counts": {
-  "ZMA": 52,
+  "ZMA": 50,
   "MUFH": 8,
   "KICZ": 17
  },
@@ -153,7 +153,7 @@
     ]
    ],
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T11:56:15.307Z",
+   "end": "2026-12-31T12:33:36.849Z",
    "level": "warning"
   },
   {
@@ -269,7 +269,7 @@
     ]
    ],
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T11:56:15.307Z",
+   "end": "2026-12-31T12:33:36.849Z",
    "level": "warning"
   },
   {
@@ -388,7 +388,7 @@
     ]
    ],
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T11:56:15.307Z",
+   "end": "2026-12-31T12:33:36.849Z",
    "level": "warning",
    "intermittent": true
   },
@@ -417,7 +417,7 @@
    "id": "A2072/22",
    "zone": "W-174G",
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T11:56:15.307Z",
+   "end": "2026-12-31T12:33:36.849Z",
    "level": "warning"
   },
   {
@@ -445,16 +445,8 @@
    "id": "A2072/22",
    "zone": "W-174B",
    "start": "2026-12-31T11:00:00Z",
-   "end": "2026-12-31T11:56:15.307Z",
+   "end": "2026-12-31T12:33:36.849Z",
    "level": "warning"
-  },
-  {
-   "id": "12/913",
-   "zone": "W-174C",
-   "start": "2026-12-28T04:01:00Z",
-   "end": "2026-12-28T11:59:00Z",
-   "level": "warning",
-   "altitude": "5,000 ft to 35,000 ft"
   },
   {
    "id": "12/945",
@@ -468,12 +460,12 @@
  "review": 1,
  "unread": [],
  "probes": {
-  "location=ZMA&classification=DOMESTIC": 11,
-  "location=ZMA&classification=INTERNATIONAL": 28,
+  "location=ZMA&classification=DOMESTIC": 10,
+  "location=ZMA&classification=INTERNATIONAL": 27,
   "location=ZMA&classification=FDC": 13,
-  "location=ZMA&feature=AIRSPACE": 14,
-  "latitude=24&longitude=-82.4&radius=90": 91,
-  "location=MIA": 195,
+  "location=ZMA&feature=AIRSPACE": 13,
+  "latitude=24&longitude=-82.4&radius=90": 89,
+  "location=MIA": 193,
   "location=MUHA": 1,
   "location=MUVR": 1,
   "location=MUHG": 4,
