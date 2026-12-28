@@ -1,0 +1,469 @@
+{
+ "checked": "2026-12-28T13:27:47.997Z",
+ "tried": "2026-12-28T13:27:47.997Z",
+ "counts": {
+  "ZMA": 48,
+  "MUFH": 8,
+  "KICZ": 24
+ },
+ "notices": [
+  {
+   "id": "A3219/26",
+   "zone": "W-174C",
+   "start": "2026-12-29T04:01:00Z",
+   "end": "2026-12-29T11:59:00Z",
+   "level": "warning",
+   "altitude": "5,000 ft to 35,000 ft"
+  },
+  {
+   "id": "A2072/22",
+   "zone": "W-174G",
+   "start": "2026-12-28T11:00:00Z",
+   "end": "2026-12-29T04:00:00Z",
+   "level": "warning"
+  },
+  {
+   "id": "A2072/22",
+   "zone": "W-174G",
+   "start": "2026-12-29T11:00:00Z",
+   "end": "2026-12-30T04:00:00Z",
+   "level": "warning"
+  },
+  {
+   "id": "A2072/22",
+   "zone": "W-174G",
+   "start": "2026-12-30T11:00:00Z",
+   "end": "2026-12-31T04:00:00Z",
+   "level": "warning"
+  },
+  {
+   "id": "A2072/22",
+   "zone": "W-174G",
+   "start": "2026-12-31T11:00:00Z",
+   "end": "2026-12-31T13:27:47.997Z",
+   "level": "warning"
+  },
+  {
+   "id": "A2072/22",
+   "zone": "W-174B",
+   "start": "2026-12-28T11:00:00Z",
+   "end": "2026-12-29T04:00:00Z",
+   "level": "warning"
+  },
+  {
+   "id": "A2072/22",
+   "zone": "W-174B",
+   "start": "2026-12-29T11:00:00Z",
+   "end": "2026-12-30T04:00:00Z",
+   "level": "warning"
+  },
+  {
+   "id": "A2072/22",
+   "zone": "W-174B",
+   "start": "2026-12-30T11:00:00Z",
+   "end": "2026-12-31T04:00:00Z",
+   "level": "warning"
+  },
+  {
+   "id": "A2072/22",
+   "zone": "W-174B",
+   "start": "2026-12-31T11:00:00Z",
+   "end": "2026-12-31T13:27:47.997Z",
+   "level": "warning"
+  },
+  {
+   "id": "A2073/22",
+   "title": "Reserved military airspace: Marquesas Patricia Patty",
+   "ring": [
+    [
+     -82.083,
+     24.667
+    ],
+    [
+     -82.6,
+     24.45
+    ],
+    [
+     -82.517,
+     24.3
+    ],
+    [
+     -82.083,
+     24.5
+    ],
+    [
+     -82.083,
+     24.667
+    ]
+   ],
+   "start": "2026-12-28T11:00:00Z",
+   "end": "2026-12-29T04:00:00Z",
+   "level": "warning"
+  },
+  {
+   "id": "A2073/22",
+   "title": "Reserved military airspace: Marquesas Patricia Patty",
+   "ring": [
+    [
+     -82.083,
+     24.667
+    ],
+    [
+     -82.6,
+     24.45
+    ],
+    [
+     -82.517,
+     24.3
+    ],
+    [
+     -82.083,
+     24.5
+    ],
+    [
+     -82.083,
+     24.667
+    ]
+   ],
+   "start": "2026-12-29T11:00:00Z",
+   "end": "2026-12-30T04:00:00Z",
+   "level": "warning"
+  },
+  {
+   "id": "A2073/22",
+   "title": "Reserved military airspace: Marquesas Patricia Patty",
+   "ring": [
+    [
+     -82.083,
+     24.667
+    ],
+    [
+     -82.6,
+     24.45
+    ],
+    [
+     -82.517,
+     24.3
+    ],
+    [
+     -82.083,
+     24.5
+    ],
+    [
+     -82.083,
+     24.667
+    ]
+   ],
+   "start": "2026-12-30T11:00:00Z",
+   "end": "2026-12-31T04:00:00Z",
+   "level": "warning"
+  },
+  {
+   "id": "A2073/22",
+   "title": "Reserved military airspace: Marquesas Patricia Patty",
+   "ring": [
+    [
+     -82.083,
+     24.667
+    ],
+    [
+     -82.6,
+     24.45
+    ],
+    [
+     -82.517,
+     24.3
+    ],
+    [
+     -82.083,
+     24.5
+    ],
+    [
+     -82.083,
+     24.667
+    ]
+   ],
+   "start": "2026-12-31T11:00:00Z",
+   "end": "2026-12-31T13:27:47.997Z",
+   "level": "warning"
+  },
+  {
+   "id": "A1576/23",
+   "title": "Reserved military airspace: Giron Corridor",
+   "ring": [
+    [
+     -81.267,
+     24.533
+    ],
+    [
+     -80.933,
+     24.5
+    ],
+    [
+     -80.917,
+     24
+    ],
+    [
+     -81.317,
+     24
+    ],
+    [
+     -81.25,
+     24.417
+    ],
+    [
+     -81.267,
+     24.483
+    ],
+    [
+     -81.267,
+     24.533
+    ]
+   ],
+   "start": "2026-12-28T11:00:00Z",
+   "end": "2026-12-29T04:00:00Z",
+   "level": "warning"
+  },
+  {
+   "id": "A1576/23",
+   "title": "Reserved military airspace: Giron Corridor",
+   "ring": [
+    [
+     -81.267,
+     24.533
+    ],
+    [
+     -80.933,
+     24.5
+    ],
+    [
+     -80.917,
+     24
+    ],
+    [
+     -81.317,
+     24
+    ],
+    [
+     -81.25,
+     24.417
+    ],
+    [
+     -81.267,
+     24.483
+    ],
+    [
+     -81.267,
+     24.533
+    ]
+   ],
+   "start": "2026-12-29T11:00:00Z",
+   "end": "2026-12-30T04:00:00Z",
+   "level": "warning"
+  },
+  {
+   "id": "A1576/23",
+   "title": "Reserved military airspace: Giron Corridor",
+   "ring": [
+    [
+     -81.267,
+     24.533
+    ],
+    [
+     -80.933,
+     24.5
+    ],
+    [
+     -80.917,
+     24
+    ],
+    [
+     -81.317,
+     24
+    ],
+    [
+     -81.25,
+     24.417
+    ],
+    [
+     -81.267,
+     24.483
+    ],
+    [
+     -81.267,
+     24.533
+    ]
+   ],
+   "start": "2026-12-30T11:00:00Z",
+   "end": "2026-12-31T04:00:00Z",
+   "level": "warning"
+  },
+  {
+   "id": "A1576/23",
+   "title": "Reserved military airspace: Giron Corridor",
+   "ring": [
+    [
+     -81.267,
+     24.533
+    ],
+    [
+     -80.933,
+     24.5
+    ],
+    [
+     -80.917,
+     24
+    ],
+    [
+     -81.317,
+     24
+    ],
+    [
+     -81.25,
+     24.417
+    ],
+    [
+     -81.267,
+     24.483
+    ],
+    [
+     -81.267,
+     24.533
+    ]
+   ],
+   "start": "2026-12-31T11:00:00Z",
+   "end": "2026-12-31T13:27:47.997Z",
+   "level": "warning"
+  },
+  {
+   "id": "A1613/23",
+   "title": "Reserved military airspace",
+   "ring": [
+    [
+     -82,
+     25.25
+    ],
+    [
+     -81.783,
+     25.25
+    ],
+    [
+     -81.783,
+     24.967
+    ],
+    [
+     -82,
+     24.967
+    ],
+    [
+     -82,
+     25.25
+    ]
+   ],
+   "start": "2026-12-28T11:00:00Z",
+   "end": "2026-12-29T04:00:00Z",
+   "level": "warning",
+   "intermittent": true
+  },
+  {
+   "id": "A1613/23",
+   "title": "Reserved military airspace",
+   "ring": [
+    [
+     -82,
+     25.25
+    ],
+    [
+     -81.783,
+     25.25
+    ],
+    [
+     -81.783,
+     24.967
+    ],
+    [
+     -82,
+     24.967
+    ],
+    [
+     -82,
+     25.25
+    ]
+   ],
+   "start": "2026-12-29T11:00:00Z",
+   "end": "2026-12-30T04:00:00Z",
+   "level": "warning",
+   "intermittent": true
+  },
+  {
+   "id": "A1613/23",
+   "title": "Reserved military airspace",
+   "ring": [
+    [
+     -82,
+     25.25
+    ],
+    [
+     -81.783,
+     25.25
+    ],
+    [
+     -81.783,
+     24.967
+    ],
+    [
+     -82,
+     24.967
+    ],
+    [
+     -82,
+     25.25
+    ]
+   ],
+   "start": "2026-12-30T11:00:00Z",
+   "end": "2026-12-31T04:00:00Z",
+   "level": "warning",
+   "intermittent": true
+  },
+  {
+   "id": "A1613/23",
+   "title": "Reserved military airspace",
+   "ring": [
+    [
+     -82,
+     25.25
+    ],
+    [
+     -81.783,
+     25.25
+    ],
+    [
+     -81.783,
+     24.967
+    ],
+    [
+     -82,
+     24.967
+    ],
+    [
+     -82,
+     25.25
+    ]
+   ],
+   "start": "2026-12-31T11:00:00Z",
+   "end": "2026-12-31T13:27:47.997Z",
+   "level": "warning",
+   "intermittent": true
+  }
+ ],
+ "review": [
+  {
+   "id": "A0059/26",
+   "start": "2026-12-28T07:00:00Z",
+   "end": "2026-12-28T19:00:00Z",
+   "location": "KICZ",
+   "text": "SECURITY ...UNITED STATES OF AMERICA PROHIBITION AGAINST CERTAIN FLIGHTS\nIN THE HAVANA FLIGHT INFORMATION REGION (MUFH)\n\nTHOSE PERSONS DESCRIBED IN PARAGRAPH A (APPLICABILITY) ARE PROHIBITED FROM OPERATING AT ALL ALTITUDES IN THE HAVANA FLIGHT INFORMATION REGION (MUFH) DUE TO SAFETY-OF-FLIGHT RISKS ASSOCIATED WITH ONGOING MILITARY ACTIVITY.\n\nA. APPLICABILITY. THIS NOTAM APPLIES TO: ALL U.S. AIR CARRIERS AND COMMERCIAL OPERATORS; ALL PERSONS EXERCISING THE PRIVILEGES OF AN AIRMAN CERTIFICATE ISSUED BY THE FAA, EXCEPT SUCH PERSONS OPERATING U.S.-REGISTERED AIRCRAFT FOR A FOREIGN AIR CARRIER; AND"
+  }
+ ],
+ "unread": []
+}
