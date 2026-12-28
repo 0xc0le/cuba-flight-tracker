@@ -4,7 +4,15 @@
   const [M, N, T, F] = await Promise.all([get('map.json'), get('notices.json'), get('data/airspace.json').catch(() => null), get('fir.json').catch(() => null)].map((p) => Promise.resolve(p).catch(() => null)));
   if (!M) return;
   $('air').hidden = false;
-  const VIEW = { straits: [-84, 22.5, -79.3, 26.4], cuba: [-85.4, 19.4, -73.8, 26.4], region: [-86.5, 18.45, -72.9, 26.7] };
+  // What the map shows: its centre and width in degrees. The coastline data covers LIMIT, so the view stays inside it.
+  const LIMIT = [-86.6, 18.5, -72.5, 28], FLAT = Math.cos(23 * Math.PI / 180), HOME = { straits: { x: -81.65, y: 24.45, w: 4.9 }, region: { x: -79.7, y: 22.7, w: 13.7 } };
+  let home = HOME.straits, V = { ...home }, tips = [];
+  const shape = () => { const W = Math.max(300, $('map').clientWidth || 340); return [W, Math.round(Math.min(W * .74, 540))]; };
+  const fit = () => {
+    const [W, h] = shape(), r = h / W * FLAT;                                  // degrees of latitude per degree of width
+    V.w = Math.max(1.2, Math.min(V.w, LIMIT[2] - LIMIT[0], (LIMIT[3] - LIMIT[1]) / r));
+    V.x = Math.max(LIMIT[0] + V.w / 2, Math.min(LIMIT[2] - V.w / 2, V.x)); V.y = Math.max(LIMIT[1] + V.w * r / 2, Math.min(LIMIT[3] - V.w * r / 2, V.y));
+  };
   const barring = (n, now) => n.level === 'closed' && n.bars === 'havana' && stateOf(n, now) === 'on';
   const KIND = { W: 'Warning area', R: 'Restricted area', D: 'Danger area (Bahamas)', P: 'Prohibited area (Bahamas)' };
   const PORTS = [['Miami', -80.29, 25.79, 'e'], ['Tampa', -82.53, 27.98], ['Key West', -81.76, 24.56, 'n'], ['Havana', -82.41, 22.99, 'e'], ['Varadero', -81.44, 23.03, 'e'], ['Santa Clara', -79.94, 22.49, 'e'], ['Camagüey', -77.85, 21.42, 'n'], ['Holguín', -76.32, 20.79, 'e'], ['Santiago', -75.84, 19.97, 'e']];
@@ -28,22 +36,22 @@
       full = !d.partial && d.planes.some((p) => p.kind);
       O = d.planes.filter((p) => !mine.has(p.id) && Number.isFinite(p.lat) && Number.isFinite(p.lon) && !(p.age > 120)).map((p) => ({ ...p, name: p.kind === 'military' ? 'Military aircraft' : p.kind === 'private' ? 'Private or other aircraft' : p.id }));
     } catch { P = false; O = []; }
-    draw();
+    if (!touch.size) draw();
   }
 
-  function draw() {
+  function draw(mapOnly) {
     const now = Date.now(), all = (N?.notices || []).map((n) => ({ ...n, state: stateOf(n, now) }));
     const cur = all.filter((n) => n.state !== 'past');
     const zoneNotice = (z) => cur.filter((n) => n.zone === z).sort((a, b) => (a.state === 'on' ? -1 : 1) - (b.state === 'on' ? -1 : 1) || a.start.localeCompare(b.start))[0];
-    const el = $('map'), [x0, y0, x1, y1] = VIEW[$('view').value], W = Math.max(300, el.clientWidth || 340), k = W / (x1 - x0), ky = k / Math.cos((y0 + y1) / 2 * Math.PI / 180), h = Math.round((y1 - y0) * ky);
+    fit(); const el = $('map'), [W, h] = shape(), k = W / V.w, ky = k / FLAT, x0 = V.x - V.w / 2, x1 = V.x + V.w / 2, y0 = V.y - h / ky / 2, y1 = V.y + h / ky / 2;
     const X = (x) => +((x - x0) * k).toFixed(1), Y = (y) => +((y1 - y) * ky).toFixed(1);
     const path = (r) => 'M' + r.map(([x, y]) => `${X(x)} ${Y(y)}`).join('L') + 'Z';
     const mid = (r) => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
-    const straits = $('view').value === 'straits', tips = [];
+    const straits = V.w < 7; tips = [];
     const tip = (html) => tips.push(html) - 1;
     let s = `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="Map of airspace zones between Florida and Cuba. Details are listed below."><path d="${M.land.map(path).join('')}" fill="var(--land)"/>`;
-    // The Havana flight region: shaded while US airlines are barred from it, otherwise just outlined in the widest view.
-    const B = cur.find((n) => barring(n, now)), wide = $('view').value === 'region';
+    // The Havana flight region: shaded while US airlines are barred from it, otherwise just outlined when zoomed out.
+    const B = cur.find((n) => barring(n, now)), wide = V.w > 9.5;
     if (F && B) s += `<path class="z" data-i="${tip(`<b>US airlines barred</b><br>${esc(F.name)}<br>${span(B)}, ${esc(B.altitude || 'altitudes not stated')}`)}" d="${path(F.ring)}" fill="var(--critical)" fill-opacity=".2" stroke="var(--critical)" stroke-width="2"/>`;
     else if (F && wide) s += `<path d="${path(F.ring)}" fill="none" stroke="var(--ink2)" stroke-width="1" stroke-dasharray="6 4"/>`;
     if (F && wide) s += `<text class="lab" x="${X(-80.4)}" y="${Y(20.55)}" text-anchor="middle" font-weight="600">${B ? 'US airlines barred' : 'Havana flight region'}</text>`;
@@ -65,7 +73,7 @@
     const where = (p) => { if (F && B && inside([p.lon, p.lat], F.ring)) return 'inside the area US airlines are barred from'; const z = zones.find((z) => z.n && inside([p.lon, p.lat], z.ring)); return z ? `within the ${z.name} outline (${z.n.state === 'on' ? 'active' : 'scheduled'})` : ''; };
     const alt = (p) => Number.isFinite(p.alt) ? `${Math.round(p.alt / 100) * 100 >= 1000 ? (Math.round(p.alt / 100) * 100).toLocaleString('en-US') : p.alt} ft` : 'altitude unknown';
     const others = $('others').checked ? O : [], seenHere = others.filter((p) => p.lon >= x0 && p.lon <= x1 && p.lat >= y0 && p.lat <= y1);
-    const size = wide ? .42 : straits ? .6 : .48;
+    const size = Math.max(.42, Math.min(.85, .95 - V.w * .042));
     for (const p of seenHere) {
       const i = tip(`<b>${esc(p.name)}</b>${p.type ? `, ${esc(p.type)}` : ''}<br>${alt(p)}${where(p) ? '<br>' + where(p) : ''}`), a = X(p.lon), b = Y(p.lat);
       s += `<path d="M0-10C1.2-10 1.6-8 1.6-6V-2.5L10 3V5L1.6 2.5V6.5L4 8.5V10L0 9L-4 10V8.5L-1.6 6.5V2.5L-10 5V3L-1.6-2.5V-6C-1.6-8-1.2-10 0-10Z" transform="translate(${a} ${b}) rotate(${Number(p.track) || 0}) scale(${size})" fill="var(${p.kind === 'military' ? '--c3' : '--ink'})" stroke="var(--surface)" stroke-width="2" paint-order="stroke"/><circle class="z" data-i="${i}" cx="${a}" cy="${b}" r="${wide ? 7 : 10}" fill="transparent"/>`;
@@ -86,14 +94,8 @@
       (P.length ? `<b>Live now:</b> ${P.map((p) => `${live(p.ident)} at ${alt(p)}${where(p) ? ', ' + where(p) : ''}`).join('; ')}. ` : 'No tracked Havana flight is showing right now. ') +
       (full && others.length && F ? (() => { const l = others.filter((p) => inside([p.lon, p.lat], F.ring)), air = [...new Set(l.filter((p) => p.id).map((p) => p.id))].sort(); return `<b>In Cuban airspace now:</b> ${l.length ? `${l.length} other aircraft${air.length ? ` (${air.slice(0, 12).map(esc).join(', ')}${l.length > Math.min(12, air.length) ? ' and more' : ''})` : ''}` : 'no other aircraft showing'}. `; })() : '') +
       'Positions: <a href="https://adsb.lol">adsb.lol</a> (ODbL). Coverage near Cuba has gaps, so a missing plane doesn’t mean a cancelled flight.';
-    const svg = el.firstChild, box = $('tip');
-    svg.onpointerdown = svg.onpointermove = (e) => {
-      const i = e.target.dataset?.i; if (i == null) { box.hidden = true; return; }
-      box.innerHTML = tips[i]; box.hidden = false;
-      box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, e.clientX - box.offsetWidth / 2)) + 'px';
-      box.style.top = Math.max(8, e.clientY - box.offsetHeight - 16) + 'px';
-    };
-    svg.onpointerleave = (e) => { if (e.pointerType === 'mouse') box.hidden = true; };
+    $('zout').disabled = V.w >= Math.min(LIMIT[2] - LIMIT[0], (LIMIT[3] - LIMIT[1]) / (h / W * FLAT)) - .01; $('zin').disabled = V.w <= 1.21;
+    if (mapOnly === true) return;
 
     const on = cur.filter((n) => n.state === 'on'), soon = cur.filter((n) => n.state === 'soon'), closed = cur.filter((n) => n.level === 'closed' && n.state === 'on');
     const age = N ? (now - Date.parse(N.checked)) / 3600e3 : Infinity, names = (l) => [...new Set(l.map((n) => n.zone || n.title || n.id))].map(esc).join(', ');
@@ -114,9 +116,50 @@
       (N ? `Activation notices are gathered from news reports several times a day and can lag or miss some, last checked ${time(N.checked)} ET. ` + (age > 24 ? 'That is over a day ago, so newer notices may be missing. ' : '') : '') +
       (T ? `Temporary restrictions come from the FAA automatically, last updated ${time(T.checked)} ET.` + (now - Date.parse(T.checked) > 14 * 3600e3 ? ' They may be out of date.' : '') : 'Temporary restrictions have not loaded yet.') + ' Not for flight planning.';
   }
-  if (F && (N?.notices || []).some((n) => barring(n, Date.now()))) $('view').value = 'region';   // open on the whole barred area
-  $('others').onchange = $('view').onchange = draw; draw(); setInterval(draw, 60e3);
+  // Drag to move, pinch or use the buttons to zoom, tap for details. Handlers sit on the container because each redraw replaces the drawing.
+  const touch = new Map(), pane = $('map'), box = $('tip'); let moved = 0, queued = false;
+  const soon_ = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(true); }); } };
+  function zoom(f, px, py) {                                                   // keeps the point under the fingers still
+    const r = pane.getBoundingClientRect(), dx = px == null ? 0 : (px - r.left) / r.width - .5, dy = py == null ? 0 : (py - r.top - r.height / 2) / r.width * FLAT, was = V.w;
+    V.w *= f; fit(); V.x += dx * (was - V.w); V.y -= dy * (was - V.w); box.hidden = true; soon_();
+  }
+  const detail = (e) => {
+    const i = document.elementFromPoint(e.clientX, e.clientY)?.dataset?.i;
+    if (i == null || !tips[i]) { box.hidden = true; return; }
+    box.innerHTML = tips[i]; box.hidden = false;
+    box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, e.clientX - box.offsetWidth / 2)) + 'px';
+    box.style.top = Math.max(8, e.clientY - box.offsetHeight - 16) + 'px';
+  };
+  pane.onpointerdown = (e) => { if (e.button) return; if (!touch.size) moved = 0; touch.set(e.pointerId, [e.clientX, e.clientY]); pane.setPointerCapture(e.pointerId); };
+  pane.onpointermove = (e) => {
+    const old = touch.get(e.pointerId);
+    if (!old) { if (e.pointerType === 'mouse') detail(e); return; }
+    const all = [...touch.values()], mid = (l) => [l.reduce((s, p) => s + p[0], 0) / l.length, l.reduce((s, p) => s + p[1], 0) / l.length], gap = (l) => l.length > 1 ? Math.hypot(l[0][0] - l[1][0], l[0][1] - l[1][1]) : 0;
+    const m0 = mid(all), g0 = gap(all); touch.set(e.pointerId, [e.clientX, e.clientY]);
+    const now = [...touch.values()], m1 = mid(now), g1 = gap(now), W = pane.getBoundingClientRect().width;
+    moved += Math.hypot(e.clientX - old[0], e.clientY - old[1]);
+    if (moved < 6 && touch.size < 2) return;
+    box.hidden = true; pane.classList.add('drag');
+    V.x -= (m1[0] - m0[0]) / W * V.w; V.y += (m1[1] - m0[1]) / W * V.w * FLAT;
+    if (g0 > 10 && g1 > 10) zoom(g0 / g1, ...m1); else { fit(); soon_(); }
+  };
+  pane.onpointerup = pane.onpointercancel = (e) => {
+    if (!touch.delete(e.pointerId) || touch.size) return;
+    pane.classList.remove('drag');
+    if (e.type === 'pointerup' && moved < 6) detail(e); else draw();
+  };
+  pane.onpointerleave = (e) => { if (e.pointerType === 'mouse' && !touch.size) box.hidden = true; };
+  pane.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoom(Math.exp(e.deltaY * .004), e.clientX, e.clientY); }, { passive: false });
+  pane.onkeydown = (e) => {
+    const step = { ArrowLeft: [-.15, 0], ArrowRight: [.15, 0], ArrowUp: [0, .12], ArrowDown: [0, -.12] }[e.key];
+    if (step) { V.x += step[0] * V.w; V.y += step[1] * V.w; draw(true); } else if (e.key === '+' || e.key === '=') zoom(.6); else if (e.key === '-') zoom(1 / .6); else return;
+    e.preventDefault();
+  };
+
+  if (F && (N?.notices || []).some((n) => barring(n, Date.now()))) { home = HOME.region; V = { ...home }; }   // open on the whole barred area
+  $('others').onchange = () => draw(); draw(); setInterval(() => { if (!touch.size) draw(); }, 60e3);
+  $('zin').onclick = () => zoom(.6); $('zout').onclick = () => zoom(1 / .6); $('zhome').onclick = () => { V = { ...home }; draw(); };
+  let w = 0; new ResizeObserver(() => { const n = $('map').clientWidth; if (n && n !== w) { w = n; draw(); } }).observe($('map'));
   for (let i = 0; i < 40 && !S; i++) await new Promise((r) => setTimeout(r, 250));
   if (S) { planes(); setInterval(planes, 30e3); document.addEventListener('visibilitychange', planes); }
-  let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; draw(); } });
 })();
