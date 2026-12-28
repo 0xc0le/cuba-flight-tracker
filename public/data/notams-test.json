@@ -1,6 +1,6 @@
 {
  "note": "Connection test against a pre-production system. May contain test notices. Not for use.",
- "ran": "2026-12-28T04:19:27.453Z",
+ "ran": "2026-12-28T06:51:05.038Z",
  "ok": true,
  "counts": {
   "ZMA": 52,
@@ -362,7 +362,7 @@
   "location=ZMA&classification=INTERNATIONAL": 28,
   "location=ZMA&classification=FDC": 13,
   "location=ZMA&feature=AIRSPACE": 14,
-  "latitude=24&longitude=-82.4&radius=90": 90,
+  "latitude=24&longitude=-82.4&radius=90": 89,
   "location=MIA": 191,
   "location=MUHA": 1,
   "location=MUVR": 1,
