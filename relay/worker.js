@@ -10,7 +10,7 @@ const EVERY = 60000;                                                  // each re
 const SITE = "https://0xc0le.github.io";
 const START = "https://api.github.com/repos/0xc0le/cuba-flight-tracker/actions/workflows/track.yml/dispatches";
 const AGENT = { "user-agent": "cuba-flight-tracker (https://0xc0le.github.io/cuba-flight-tracker/)" };
-let saved = null, savedAt = 0, busy = null, resumeAt = 0, keyRefused = 0, mil = [], milAt = 0;
+let saved = null, savedAt = 0, busy = 0, resumeAt = 0, keyRefused = 0, mil = [], milAt = 0;
 const last = AREAS.map(() => ({ reply: "none yet", at: 0, data: null })), PATIENCE = 25000;   // adsb.lol can take many seconds when busy
 
 // Asks adsb.lol with the key. If the key itself is refused, carries on without it for 10 minutes.
@@ -77,11 +77,22 @@ function build() {
   savedAt = now;
 }
 // first: positions are ready to send. done: the slower replies are in too.
+// Cloudflare can cancel a visitor's request at any time, and one request must not await another's work. So a second visitor
+// watches for the new positions instead, and a refresh that never finished stops blocking others after 28 seconds.
+const working = () => Date.now() - busy < 28000;
 function update(env) {
-  if (busy) return busy;
-  let ready; const early = new Promise((r) => { ready = r; }), done = refresh(env, ready).finally(() => { busy = null; });
+  const t = Date.now();
+  if (working()) {
+    const first = (async () => {
+      while (working() && savedAt < t && Date.now() - t < 26000) await new Promise((r) => setTimeout(r, 250));
+      if (savedAt < t) throw new Error("no feed");
+    })();
+    return { first, done: first };
+  }
+  busy = t;
+  let ready; const early = new Promise((r) => { ready = r; }), done = refresh(env, ready).finally(() => { if (busy === t) busy = 0; });
   done.catch(() => {});
-  return busy = { done, first: Promise.race([early, done]) };
+  return { done, first: Promise.race([early, done]) };
 }
 
 export default {
@@ -117,7 +128,7 @@ export default {
 
     const age = Date.now() - savedAt;
     if (saved && age < EVERY) return new Response(saved, { headers });
-    if (saved && age < 150000) { ctx?.waitUntil(update(env).done.catch(() => {})); return new Response(saved, { headers }); }
+    if (saved && age < 150000) { if (!working()) ctx?.waitUntil(update(env).done.catch(() => {})); return new Response(saved, { headers }); }
     const job = update(env); ctx?.waitUntil(job.done.catch(() => {}));      // finishes even if the visitor leaves, so the next one is quick
     try { await job.first; } catch (e) { if (!saved || Date.now() - savedAt > 180000) return fail(Date.now() < resumeAt ? 429 : 502, "Live positions unavailable", last.map((m) => m.reply).join("; ")); }
     return new Response(saved, { headers });

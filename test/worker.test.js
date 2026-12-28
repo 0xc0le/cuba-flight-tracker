@@ -56,3 +56,14 @@ test('slow or half-failed replies still give planes, and a total failure says wh
     [s, d] = await get(w); assert.equal(s, 502); assert.match(d.detail, /^HTTP 503 in .*; HTTP 503 in/);
   } finally { globalThis.fetch = real; }
 });
+test('visitors who arrive together share one refresh, and an abandoned one does not block the next', async () => {
+  const w = (await import('../relay/worker.js?crowd')).default, real = globalThis.fetch, now = Date.now; let calls = 0;
+  const get = async () => (await w.fetch(new Request('https://x/'), {}, { waitUntil() {} })).status;
+  try {
+    globalThis.fetch = () => { calls++; return new Promise(() => {}); };                    // cancelled by Cloudflare: never settles
+    get(); await new Promise((r) => setTimeout(r, 20)); const n = calls;
+    globalThis.fetch = async (u) => { calls++; await new Promise((r) => setTimeout(r, 100)); return Response.json({ now: now(), ac: String(u).endsWith('/mil') ? [] : [{ hex: 'aa1', flight: 'AAL1', lat: 25, lon: -81, alt_baro: 9000 }] }); };
+    Date.now = () => now() + 29000;
+    assert.deepEqual(await Promise.all([get(), get(), get()]), [200, 200, 200]); assert.ok(calls - n <= 3, String(calls - n));
+  } finally { globalThis.fetch = real; Date.now = now; }
+});
