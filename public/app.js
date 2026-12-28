@@ -21,9 +21,9 @@ async function get(u) { const r = await fetch(u, { cache: 'no-cache' }); if (!r.
   $('main').hidden = false;
   if (S.demo) { $('demo').hidden = false; $('demolinks').innerHTML = `Show <a href="?demo=normal">normal</a>, <a href="?demo=halt">halt</a> or <a href="?">live</a>.`; $('csv').hidden = true; }
   $('scope').onchange = $('range').onchange = charts;
-  head(); tables(); charts();
+  head(); tables(); charts(); countdown(); setInterval(countdown, 1000);
   let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; charts(); } });
-  if (!S.demo) setInterval(async () => { try { S = await get('data/summary.json'); head(); tables(); charts(); } catch {} }, 10 * 60e3);
+  if (!S.demo) setInterval(async () => { try { S = await get('data/summary.json'); head(); tables(); charts(); countdown(); } catch {} }, 10 * 60e3);
 })();
 
 function head() {
@@ -41,6 +41,28 @@ function head() {
     f('Last 24 hours', s.last24 ?? '–', s.baseline != null ? `Typical day: ${s.baseline}` : 'Typical day not known yet') +
     f('Listed, next 24 hours', s.next24 ?? '–', 'Airlines can still cancel these') +
     f('From other countries', s.foreign24 ?? '–', 'Havana, last 24 hours');
+}
+
+// Counts down to the next US flight due into Havana. Demo data runs on its own clock.
+const opened = Date.now();
+function countdown() {
+  const now = S.demo ? Date.parse(S.asOf) + Date.now() - opened : Date.now(), el = $('next');
+  const open = S.board.filter((r) => ['scheduled', 'en route', 'due'].includes(r.state)).sort((a, b) => a.t.localeCompare(b.t));
+  const next = open.find((r) => Date.parse(r.t) > now), late = open.filter((r) => Date.parse(r.t) <= now).at(-1);
+  const old = !S.demo && now - Date.parse(S.asOf) > 14 * H;
+  const id = (r) => S.demo ? esc(r.ident) : live(r.ident);
+  let html;
+  if (next) {
+    const s = Math.floor((Date.parse(next.t) - now) / 1000), p = (n) => String(n).padStart(2, '0');
+    html = `<p>Next US flight due into Havana</p><p class="cd" role="timer" aria-live="off">${Math.floor(s / 3600)}h ${p(Math.floor(s / 60) % 60)}m ${p(s % 60)}s</p><p class="sub">${esc(next.carrier)} ${id(next)} from ${esc(next.from)}, ${next.state === 'en route' ? 'in the air, ' : ''}landing ${time(next.t)} ET. ${old ? 'This listing is out of date.' : next.state === 'en route' ? '' : 'The airline can still cancel it.'}</p>`;
+  } else html = `<p><b>${old ? 'Next flight unknown' : 'No upcoming US flight listed'}</b></p><p class="sub">${old ? 'The flight data is out of date.' : 'None is on the Havana board for the next 24 hours as of the last update.'}</p>`;
+  if (late) html += `<p class="sub">${id(late)} was due ${time(late.t)} ET. The next update will show whether it landed.</p>`;
+  if (el.dataset.k !== html) { // keep links tappable: only the timer text changes each second
+    const cd = el.querySelector('.cd'), t = /<p class="cd"[^>]*>([^<]*)/.exec(html), rest = html.replace(/(<p class="cd"[^>]*>)[^<]*/, '$1');
+    if (cd && t && el.dataset.r === rest) cd.textContent = t[1]; else el.innerHTML = html;
+    el.dataset.r = rest; el.dataset.k = html;
+  }
+  el.hidden = false;
 }
 
 const rows = () => { const a = S.daily[$('scope').value], n = +$('range').value; return n ? a.slice(-n) : a; };
