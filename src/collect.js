@@ -78,7 +78,10 @@ const slim = (f, airport) => ({
   off: f.actual_off || null, on: f.actual_on || f.actual_in || null, x: f.cancelled ? 1 : 0,
 });
 
-async function collectAirport(icao, now, store, state, saving) {
+// While an FAA ban on US airlines is recent, cancellations change by the hour, so the upcoming list is refreshed every run.
+export const listEvery = (notices, now) => (notices || []).some((n) => n.level === 'closed' && n.bars === 'havana' && Date.parse(n.start) <= now && now < Date.parse(n.end) + 3 * D) ? 0.7 * H : 3 * H;
+
+async function collectAirport(icao, now, store, state, saving, every = 3 * H) {
   const cov = state.coverage[icao] || (state.coverage[icao] = { from: null, through: null, gaps: [] });
   const earliest = now - MAX_BACK;
   const last = cov.through ? Date.parse(cov.through) : null;
@@ -94,8 +97,8 @@ async function collectAirport(icao, now, store, state, saving) {
   if (last && start > last) cov.gaps.push([iso(last), iso(start)]);
   if (!cov.from) cov.from = iso(start);
   cov.through = iso(now);
-  // Upcoming flights change slowly, so list them about three times a day, looking 32 hours ahead.
-  if (saving || now - Date.parse(cov.listed || 0) < 7.5 * H) return;
+  // Upcoming flights and cancellations, looking 32 hours ahead. Smaller airports are only visited once a day anyway.
+  if (saving || now - Date.parse(cov.listed || 0) < every) return;
   upsert(await getPages(`/airports/${icao}/flights/scheduled_arrivals?type=Airline&start=${iso(now - 10 * H)}&end=${iso(now + 32 * H)}`, 'scheduled_arrivals', state.usage));
   cov.listed = iso(now);
 }
@@ -130,11 +133,12 @@ export async function collect(now = Date.now()) {
 
   const errors = [], missed = [];
   let primaryFailed = false;
+  const every = listEvery(await fs.readFile(new URL('../public/notices.json', import.meta.url), 'utf8').then((t) => JSON.parse(t).notices).catch(() => []), now);
   for (const [icao, a] of Object.entries(AIRPORTS)) {
     const last = Date.parse(state.coverage[icao]?.through || 0);
     const saving = overPace(state.usage.spent, now);   // ahead of budget: Havana landings only
     if (!a.primary && (saving || now - last < 20 * H)) continue;
-    try { await collectAirport(icao, now, store, state, saving); }
+    try { await collectAirport(icao, now, store, state, saving, every); }
     catch (e) { missed.push(a.city); if (a.primary) primaryFailed = true; errors.push(`${a.iata}: ${e.message}`); if (e instanceof BudgetError) break; }
   }
   const cutoff = iso(now - RULES.keepDays * D);

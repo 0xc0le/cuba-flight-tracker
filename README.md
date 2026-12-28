@@ -34,7 +34,7 @@ The Personal tier is for personal or academic use only, not business use.
    ```
 5. In **Actions**, open "Track flights and publish" and press **Run workflow**. The first run takes a few minutes and loads about the last 10 days.
 
-Your page is at `https://YOU.github.io/REPO/`. It then updates about every 4 hours. GitHub can start scheduled runs late, sometimes by hours. The page shows "Data out of date" after 14 hours without an update, and **Run workflow** forces one. The page and collected data are public; the key is not.
+Your page is at `https://YOU.github.io/REPO/`. It then updates about every hour (change `cron` in `.github/workflows/track.yml`; spending stays paced and capped either way). GitHub can start scheduled runs late, sometimes by hours. The page shows "Data out of date" after 14 hours without an update, and **Run workflow** forces one. The page and collected data are public; the key is not.
 
 ## Step 2, option B: your own server or a container host
 

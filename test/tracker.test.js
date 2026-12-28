@@ -116,3 +116,8 @@ test('a full month stays under the limit, even with constant re-runs', async () 
   }
   srv.close();
 });
+test('the upcoming list refreshes every run while an FAA ban is recent', async () => {
+  const { listEvery } = await import('../src/collect.js'), H = 3600e3, b = [{ level: 'closed', bars: 'havana', start: '2026-12-28T07:00:00Z', end: '2026-12-28T19:00:00Z' }];
+  assert.ok(listEvery(b, Date.parse('2026-12-28T10:00:00Z')) < H); assert.ok(listEvery(b, Date.parse('2026-12-30T10:00:00Z')) < H);
+  assert.equal(listEvery(b, Date.parse('2027-01-05T10:00:00Z')), 3 * H); assert.equal(listEvery([], 0), 3 * H);
+});
