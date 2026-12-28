@@ -13,6 +13,8 @@
 
   // Live positions of tracked Havana flights, through a small Cloudflare relay in front of adsb.lol.
   const RELAY = 'https://cuba-planes.everettcc10925.workers.dev/';
+  let full = false;                   // the feed covers all of Cuban airspace
+  let O = [];                         // every other aircraft in the feed
   let P = null;                       // null = not loaded yet, false = unavailable, array = positions
   const callsign = (id) => { const m = /^([A-Z][A-Z0-9])(\d+)$/.exec(id || ''); return m && ICAO[m[1]] ? ICAO[m[1]] + m[2] : null; };
   const inside = ([x, y], r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
@@ -23,7 +25,9 @@
       if (!Array.isArray(d.planes) || Date.now() - Date.parse(d.time) > 3 * 60e3) throw 0;
       const mine = new Map(S.board.map((r) => [callsign(r.ident), r.ident]));
       P = d.planes.filter((p) => mine.has(p.id) && Number.isFinite(p.lat) && Number.isFinite(p.lon) && !(p.age > 120)).map((p) => ({ ...p, ident: mine.get(p.id) }));
-    } catch { P = false; }
+      full = !d.partial && d.planes.some((p) => p.kind);
+      O = d.planes.filter((p) => !mine.has(p.id) && Number.isFinite(p.lat) && Number.isFinite(p.lon) && !(p.age > 120)).map((p) => ({ ...p, name: p.kind === 'military' ? 'Military aircraft' : p.kind === 'private' ? 'Private or other aircraft' : p.id }));
+    } catch { P = false; O = []; }
     draw();
   }
 
@@ -58,14 +62,20 @@
       if (z.n) s += `<text class="lab" x="${X(a)}" y="${Y(b) + 4}" text-anchor="middle" font-weight="600">${esc(z.name)}</text>`;
       else if (straits && z.type === 'W' && !['W-174E', 'W-174H', 'W-174F', 'W-174G', 'W-465D', 'W-465A'].includes(z.name) && a > x0 + .3 && a < x1 - .3 && b < y1 - .1) s += `<text class="zl" x="${X(a)}" y="${Y(b) + 3}" text-anchor="middle">${esc(z.name)}</text>`;
     }
+    const where = (p) => { if (F && B && inside([p.lon, p.lat], F.ring)) return 'inside the area US airlines are barred from'; const z = zones.find((z) => z.n && inside([p.lon, p.lat], z.ring)); return z ? `within the ${z.name} outline (${z.n.state === 'on' ? 'active' : 'scheduled'})` : ''; };
+    const alt = (p) => Number.isFinite(p.alt) ? `${Math.round(p.alt / 100) * 100 >= 1000 ? (Math.round(p.alt / 100) * 100).toLocaleString('en-US') : p.alt} ft` : 'altitude unknown';
+    const others = $('others').checked ? O : [], seenHere = others.filter((p) => p.lon >= x0 && p.lon <= x1 && p.lat >= y0 && p.lat <= y1);
+    const size = wide ? .42 : straits ? .6 : .48;
+    for (const p of seenHere) {
+      const i = tip(`<b>${esc(p.name)}</b>${p.type ? `, ${esc(p.type)}` : ''}<br>${alt(p)}${where(p) ? '<br>' + where(p) : ''}`), a = X(p.lon), b = Y(p.lat);
+      s += `<path d="M0-10C1.2-10 1.6-8 1.6-6V-2.5L10 3V5L1.6 2.5V6.5L4 8.5V10L0 9L-4 10V8.5L-1.6 6.5V2.5L-10 5V3L-1.6-2.5V-6C-1.6-8-1.2-10 0-10Z" transform="translate(${a} ${b}) rotate(${Number(p.track) || 0}) scale(${size})" fill="var(${p.kind === 'military' ? '--c3' : '--ink'})" stroke="var(--surface)" stroke-width="2" paint-order="stroke"/><circle class="z" data-i="${i}" cx="${a}" cy="${b}" r="${wide ? 7 : 10}" fill="transparent"/>`;
+    }
     for (const [n, x, y, side] of PORTS) {
       if (!straits && n === 'Varadero' || wide && ['Santa Clara', 'Holguín'].includes(n)) continue;
       if (y > y1 || x < x0 || x > x1 || y < y0 + .02) continue;
       const right = X(x) > W - 80;
       s += `<circle cx="${X(x)}" cy="${Y(y)}" r="3.5" fill="var(--ink)"/><text class="lab" x="${side === 'n' ? X(x) : X(x) + (right ? -7 : 7)}" y="${Y(y) + (side === 'n' ? -7 : 4)}" text-anchor="${side === 'n' ? 'middle' : right ? 'end' : 'start'}">${n}</text>`;
     }
-    const where = (p) => { if (F && B && inside([p.lon, p.lat], F.ring)) return 'inside the area US airlines are barred from'; const z = zones.find((z) => z.n && inside([p.lon, p.lat], z.ring)); return z ? `within the ${z.name} outline (${z.n.state === 'on' ? 'active' : 'scheduled'})` : ''; };
-    const alt = (p) => Number.isFinite(p.alt) ? `${Math.round(p.alt / 100) * 100 >= 1000 ? (Math.round(p.alt / 100) * 100).toLocaleString('en-US') : p.alt} ft` : 'altitude unknown';
     for (const p of P || []) {
       if (p.lon < x0 || p.lon > x1 || p.lat < y0 || p.lat > y1) continue;
       const i = tip(`<b>${esc(p.ident)}</b>, ${alt(p)}${where(p) ? '<br>' + where(p) : ''}`), a = X(p.lon), b = Y(p.lat);
@@ -74,6 +84,7 @@
     el.innerHTML = s + '</svg>';
     $('airplanes').innerHTML = P === null ? 'Loading live positions.' : P === false ? 'Live plane positions are unavailable right now.' :
       (P.length ? `<b>Live now:</b> ${P.map((p) => `${live(p.ident)} at ${alt(p)}${where(p) ? ', ' + where(p) : ''}`).join('; ')}. ` : 'No tracked Havana flight is showing right now. ') +
+      (full && others.length && F ? (() => { const l = others.filter((p) => inside([p.lon, p.lat], F.ring)), air = [...new Set(l.filter((p) => p.id).map((p) => p.id))].sort(); return `<b>In Cuban airspace now:</b> ${l.length ? `${l.length} other aircraft${air.length ? ` (${air.slice(0, 12).map(esc).join(', ')}${l.length > Math.min(12, air.length) ? ' and more' : ''})` : ''}` : 'no other aircraft showing'}. `; })() : '') +
       'Positions: <a href="https://adsb.lol">adsb.lol</a> (ODbL). Coverage near Cuba has gaps, so a missing plane doesn’t mean a cancelled flight.';
     const svg = el.firstChild, box = $('tip');
     svg.onpointerdown = svg.onpointermove = (e) => {
@@ -89,7 +100,9 @@
     $('airnow').innerHTML = !N ? 'The list of activation notices could not be loaded.' :
       (closed.length ? `<b>${names(closed)}</b> until ${time(closed[0].end)} ET.` : on.length ? `<b>${names(on)} active now</b>, until ${time(on[0].end)} ET. ` : soon.length ? `<b>${names(soon)} scheduled</b>, ${span(soon[0])}. ` : age > 24 ? '<b>Activation status unknown.</b> ' : '<b>No activation notice on file for now.</b> ') +
       (closed.length ? '' : age > 24 ? '' : 'No notice on file bars airlines from Cuba.');
-    const leg = P?.length ? ['<span><i style="background:var(--c1)"></i>Tracked flight</span>'] : [];
+    const leg = P?.length ? ['<span><i style="background:var(--c1)"></i>Tracked Havana flight</span>'] : [];
+    if (seenHere.length) leg.push('<span><i style="background:var(--ink)"></i>Other aircraft</span>');
+    if (seenHere.some((p) => p.kind === 'military')) leg.push('<span><i style="background:var(--c3)"></i>Military aircraft</span>');
     if (on.some((n) => n.level !== 'closed')) leg.push('<span><i style="background:var(--warning)"></i>Active warning</span>');
     if (soon.length) leg.push('<span><i class="up"></i>Scheduled warning</span>');
     if (B && F || closed.some((n) => n.zone || n.ring)) leg.push('<span><i style="background:var(--critical)"></i>US airlines barred</span>');
@@ -102,7 +115,7 @@
       (T ? `Temporary restrictions come from the FAA automatically, last updated ${time(T.checked)} ET.` + (now - Date.parse(T.checked) > 14 * 3600e3 ? ' They may be out of date.' : '') : 'Temporary restrictions have not loaded yet.') + ' Not for flight planning.';
   }
   if (F && (N?.notices || []).some((n) => barring(n, Date.now()))) $('view').value = 'region';   // open on the whole barred area
-  $('view').onchange = draw; draw(); setInterval(draw, 60e3);
+  $('others').onchange = $('view').onchange = draw; draw(); setInterval(draw, 60e3);
   for (let i = 0; i < 40 && !S; i++) await new Promise((r) => setTimeout(r, 250));
   if (S) { planes(); setInterval(planes, 30e3); document.addEventListener('visibilitychange', planes); }
   let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; draw(); } });
