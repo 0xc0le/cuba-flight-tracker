@@ -1,6 +1,6 @@
 {
   "_help": "Updated by a scheduled check. checked = last time the State Department and embassy pages were confirmed. embassyStaff is 'none found', 'authorized departure' or 'ordered departure'. Times are UTC, dates are YYYY-MM-DD.",
-  "checked": "2026-12-29T04:45:00Z",
+  "checked": "2026-12-29T06:55:00Z",
   "advisory": { "level": 3, "issued": "2026-12-28", "reason": "Unrest, crime and unreliable electrical power", "url": "https://travel.state.gov/en/international-travel/travel-advisories/cuba.html" },
   "embassyStaff": "none found",
   "alerts": [
