@@ -140,6 +140,7 @@ test('cancellations come from their own list, and vanished flights stop showing 
   await run(now); assert.deepEqual(await board(), [{ AA252: 'scheduled', AA17: 'scheduled', AA242: 'scheduled' }, 3]);
   round = 2; await run(now + 3.5 * H); assert.deepEqual(await board(), [{ AA252: 'cancelled', AA17: 'dropped', AA242: 'scheduled' }, 1]);
   round = 1; broken = true; await run(now + 4 * H + 3 * H - 1); assert.equal(JSON.parse(await fs.readFile(path.join(dir, 'state.json'), 'utf8')).coverage.MUHA.cancelled.error.includes('400'), true);
+  assert.equal((await board())[0].AA252, 'cancelled');                          // listed as scheduled again after its arrival time
   srv.close();
 });
 test('cancelled flights change an airline from flying, using the airport lists', () => {

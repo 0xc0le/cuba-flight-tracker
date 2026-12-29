@@ -92,6 +92,8 @@ async function collectAirport(icao, now, store, state, saving, every = 3 * H) {
     if (!f.fa_flight_id) return;
     const n = slim(f, icao), old = store.get(n.id);
     if (old) for (const k in n) if (n[k] == null || n[k] === '') n[k] = old[k];
+    // FlightAware can turn a cancelled flight back to scheduled after its arrival time. Without a takeoff, it stays cancelled.
+    if (old?.x && !n.x && !n.off && !n.on && Date.parse(n.eta || n.sch) < now) n.x = 1;
     store.set(n.id, n);
   });
   upsert(await getPages(`/airports/${icao}/flights/arrivals?type=Airline&start=${iso(start)}&end=${iso(now)}`, 'arrivals', state.usage));
