@@ -1,7 +1,7 @@
 // Airspace map. Uses $, esc, time, TZ and demo from app.js.
 (async () => {
   if (demo) return;
-  let [M, N, T, F] = await Promise.all([get('map.json'), allNotices(), get('data/airspace.json').catch(() => null), get('fir.json').catch(() => null)].map((p) => Promise.resolve(p).catch(() => null)));
+  let [M, N, T, F, K] = await Promise.all([get('map.json'), allNotices(), get('data/airspace.json').catch(() => null), get('fir.json').catch(() => null), get('strikes.json').catch(() => null)].map((p) => Promise.resolve(p).catch(() => null)));
   if (!M) return;
   $('air').hidden = false;
   // What the map shows: its centre and width in degrees. The coastline data covers LIMIT, so the view stays inside it.
@@ -64,6 +64,12 @@
   const icon_ = (p, x, y, size, fill, extra = '') => `<path class="ac" d="${SHAPE[shapeOf(p)]}" transform="translate(${x} ${y}) rotate(${Number(p.track) || 0}) scale(${size.toFixed(2)})" fill="${fill}" ${extra}/>`;
   const legendIcon = (shape, fill) => `<svg class="pl" viewBox="-13 -13 26 26" aria-hidden="true"><path d="${SHAPE[shape]}" fill="${fill}" transform="rotate(45)"/></svg>`;
 
+  // Reported strike sites. The marker keeps its size at every zoom and sits at the named district, not a building.
+  const strikes = (K?.strikes || []).filter((q) => Number.isFinite(q.lat) && Number.isFinite(q.lon) && /^\d{4}-\d\d-\d\d$/.test(q.date)).sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
+  const when = (q) => dlabel(q.date) + (q.time ? `, ${q.approx ? 'about ' : ''}${time(q.time, { hour: 'numeric', minute: '2-digit' })} ET` : '');
+  const CROSS = 'M0-12V-4M0 4V12M-12 0H-4M4 0H12M7.5 0A7.5 7.5 0 1 1-7.5 0A7.5 7.5 0 1 1 7.5 0Z';
+  const cross = (at = '') => `<g ${at} fill="none" stroke-linecap="round" pointer-events="none"><path d="${CROSS}" stroke="var(--surface)" stroke-width="5"/><path d="${CROSS}" stroke="var(--ink)" stroke-width="2.2"/></g>`;
+
   function draw(mapOnly) {
     const now = Date.now(), all = (N?.notices || []).map((n) => ({ ...n, state: stateOf(n, now) }));
     const cur = all.filter((n) => n.state !== 'past');
@@ -111,8 +117,14 @@
     for (const [n, x, y, side] of PORTS) {
       if (!straits && n === 'Varadero' || wide && ['Santa Clara', 'Holguín'].includes(n)) continue;
       if (y > y1 - V.w * .02 || x < x0 || x > x1 || y < y0 + V.w * .01) continue;
-      const right = X(x) > W - 80;
-      s += `<circle cx="${X(x)}" cy="${Y(y)}" r="3.5" fill="var(--ink)"/><text class="lab" x="${side === 'n' ? X(x) : X(x) + (right ? -7 : 7)}" y="${Y(y) + (side === 'n' ? -7 : 4)}" text-anchor="${side === 'n' ? 'middle' : right ? 'end' : 'start'}">${n}</text>`;
+      const right = X(x) > W - 80, gap = strikes.some((q) => Math.hypot(X(q.lon) - X(x), Y(q.lat) - Y(y)) < 14) ? 17 : 7;   // clears a strike marker
+      s += `<circle cx="${X(x)}" cy="${Y(y)}" r="3.5" fill="var(--ink)"/><text class="lab" x="${side === 'n' ? X(x) : X(x) + (right ? -gap : gap)}" y="${Y(y) + (side === 'n' ? -7 : 4)}" text-anchor="${side === 'n' ? 'middle' : right ? 'end' : 'start'}">${n}</text>`;
+    }
+    for (const q of strikes) {
+      if (q.lon < x0 || q.lon > x1 || q.lat < y0 || q.lat > y1) continue;
+      const i = tip(`<b>${esc(q.by || 'Reported strike')}</b>, ${when(q)}<br>${esc(q.place)}<br>Approximate location`), a = X(q.lon), b = Y(q.lat);
+      s += cross(`transform="translate(${a} ${b})"`) + `<circle class="z" data-i="${i}" cx="${a}" cy="${b}" r="15" fill="transparent"/>`;
+      if (strikes.length < 4 || !wide) s += `<text class="lab" x="${a + (a < 90 ? 16 : -16)}" y="${b - 3}" text-anchor="${a < 90 ? 'start' : 'end'}" font-weight="600">Strike ${dlabel(q.date)}</text>`;
     }
     for (const [j, p] of seenHere.entries()) {
       const i = tip(`<b>${esc(p.name)}</b>${p.type ? `, ${esc(p.type)}` : ''}<br>${alt(p)}${p.age > 90 ? `, last seen ${Math.round(p.age / 60)} min ago` : ''}${where(p) ? '<br>' + where(p) : ''}`), a = X(p.lon), b = Y(p.lat);
@@ -142,13 +154,14 @@
     if (others.some((p) => p.kind !== 'military')) leg.push(`<span>${legendIcon('jet', 'var(--air)')}Other aircraft</span>`);
     if (size < .6 && others.some((p) => p.kind !== 'military' && ['prop', 'heli'].includes(shapeOf(p)))) leg.push('<span><i class="dot"></i>Small aircraft</span>');
     if (others.some((p) => p.kind === 'military')) leg.push(`<span>${legendIcon('jet', 'var(--mil)')}Military aircraft</span>`);
+    if (strikes.length) leg.push(`<span><svg class="pl" viewBox="-14 -14 28 28" aria-hidden="true">${cross()}</svg>Reported strike</span>`);
     if (on.some((n) => n.level !== 'closed')) leg.push('<span><i style="background:var(--warning)"></i>Active warning</span>');
     if (cur.some((n) => n.standing)) leg.push('<span><i class="up" style="opacity:.55"></i>Routine military area</span>');
     if (soon.length) leg.push('<span><i class="up"></i>Scheduled warning</span>');
     if (B && F || closed.some((n) => n.zone || n.ring)) leg.push('<span><i style="background:var(--critical)"></i>US airlines barred</span>');
     if (T?.tfrs.length) leg.push('<span><i style="background:var(--c5)"></i>Temporary restriction</span>');
     $('maplegend').innerHTML = leg.join('') + '<span><i class="zone"></i>Zone with no current notice</span><span><i class="route"></i>Direct line to Havana</span>';
-    $('airlist').innerHTML = [...[...cur].sort((x, y) => barring(y, now) - barring(x, now) || !!x.standing - !!y.standing), ...all.filter((n) => n.state === 'past').slice(-2).reverse()].map((n) => `<li><b>${esc(n.zone || n.title || '')}</b> ${n.standing ? 'Routine' : { on: 'Active now', soon: 'Scheduled', past: n.replaced ? 'Replaced' : n.lifted ? 'Lifted early' : 'Ended' }[n.state]}<br><span>${span(n)}${n.altitude ? `, ${esc(n.altitude)}` : ''}. Notice ${esc(n.id)}. ${/^https:/.test(n.url || '') ? `<a href="${esc(n.url)}">Source</a>` : ''}</span></li>`).join('') +
+    $('airlist').innerHTML = strikes.map((q) => `<li><b>${esc(q.by || 'Reported strike')}: ${esc(q.place)}</b><br><span>${when(q)}. ${esc(q.detail)} The map marker is approximate. ${/^https:/.test(q.url || '') ? `<a href="${esc(q.url)}">Source</a>` : ''}</span></li>`).join('') + [...[...cur].sort((x, y) => barring(y, now) - barring(x, now) || !!x.standing - !!y.standing), ...all.filter((n) => n.state === 'past').slice(-2).reverse()].map((n) => `<li><b>${esc(n.zone || n.title || '')}</b> ${n.standing ? 'Routine' : { on: 'Active now', soon: 'Scheduled', past: n.replaced ? 'Replaced' : n.lifted ? 'Lifted early' : 'Ended' }[n.state]}<br><span>${span(n)}${n.altitude ? `, ${esc(n.altitude)}` : ''}. Notice ${esc(n.id)}. ${/^https:/.test(n.url || '') ? `<a href="${esc(n.url)}">Source</a>` : ''}</span></li>`).join('') +
       (T?.tfrs || []).map((t) => `<li><b>${esc(t.title || t.id)}</b> Temporary restriction<br><span>Type: ${esc(t.type === 'VIP' ? 'VIP movement' : t.type.toLowerCase() || 'not stated')}. FAA notice ${esc(t.id)}. <a href="https://tfr.faa.gov/">FAA list</a></span></li>`).join('');
     $('airnote').textContent = (F && (B || wide) ? 'The Havana flight region is the airspace Cuba’s controllers manage, which reaches past the island. Its outline is approximate, from the VATSpy Data Project (CC BY-SA 4.0). ' : '') + (B ? 'The ban covers US airlines, not foreign ones. ' : '') + 'A warning area means possible hazardous activity. It does not close the airspace to airlines. ' +
       (N ? (N.direct ? `Notices are read automatically from published NOTAMs every few hours, last checked ${time(N.checked)} ET. Some, including Cuban notices, are added from news reports. Routine areas have been reserved for military use on most days for a long time. ` : `Activation notices are gathered from news reports several times a day and can lag or miss some, last checked ${time(N.checked)} ET. `) + (age > 24 ? 'That is over a day ago, so newer notices may be missing. ' : '') : '') +

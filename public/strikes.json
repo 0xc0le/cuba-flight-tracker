@@ -1,0 +1,16 @@
+{
+  "_help": "Places in Cuba reported hit by strikes, shown as crosshairs on the map. Add a place only after the strike has happened and at least two established news outlets, or one official statement, name the location. Never add a predicted, threatened or possible target. Use one entry per site, with the coordinates of the named facility's district or town, not of a building. time is UTC and may be left out if no source gives one; approx means the time is approximate.",
+  "strikes": [
+    {
+      "place": "Naval shipyard, Casablanca, Havana",
+      "date": "2026-12-28",
+      "time": "2026-12-28T07:00:00Z",
+      "approx": true,
+      "lat": 23.1425,
+      "lon": -82.3409,
+      "by": "US airstrike",
+      "detail": "US F-35 jets hit warehouses at the shipyard on Havana’s harbor.",
+      "url": "https://www.nbcnews.com/world/latin-america/us-launches-military-strike-cuba-rcna616710"
+    }
+  ]
+}
