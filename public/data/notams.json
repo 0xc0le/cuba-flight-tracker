@@ -1,6 +1,6 @@
 {
  "checked": "2026-12-29T12:06:17.329Z",
- "tried": "2026-12-29T12:06:17.329Z",
+ "tried": "2026-12-29T14:06:33.630Z",
  "counts": {
   "ZMA": 47,
   "MUFH": 8,
@@ -496,5 +496,6 @@
   }
  ],
  "review": [],
- "unread": []
+ "unread": [],
+ "error": "Sign-in failed: HTTP 403 (web page)"
 }
