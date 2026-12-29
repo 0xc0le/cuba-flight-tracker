@@ -8,7 +8,7 @@ test('the timer starts the update, and only the timer', async () => {
     await worker.scheduled({}, { GITHUB_TOKEN: ' tok\n' });
     assert.equal(calls[0][0], 'https://api.github.com/repos/0xc0le/cuba-flight-tracker/actions/workflows/track.yml/dispatches');
     assert.equal(calls[0][1].headers.authorization, 'Bearer tok'); assert.equal(calls[0][1].body, '{"ref":"main"}');
-    assert.deepEqual(calls.map(([u]) => u.split('/')[5]), ['cuba-flight-tracker', 'taiwan-tracker', 'monitoring-situations']);
+    assert.deepEqual(calls.map(([u]) => u.split('/')[5]), ['cuba-flight-tracker', 'taiwan-tracker', 'mideast-tracker', 'monitoring-situations']);
     calls.length = 0; await worker.scheduled({ cron: '20,35,50 * * * *' }, { GITHUB_TOKEN: 'tok' }); assert.deepEqual(calls.map(([u]) => u.split('/').slice(5, 9).join('/')), ['monitoring-situations/actions/workflows/alerts.yml']);
     status = 401; await assert.rejects(worker.scheduled({ cron: '5 * * * *' }, { GITHUB_TOKEN: 'tok' }), (e) => /401/.test(e.message) && !/tok\b/.test(e.message));
     await assert.rejects(worker.scheduled({}, {}), /not set/);
