@@ -54,6 +54,8 @@
     <div class="plot map" id="map" tabindex="0" role="group" aria-label="Movable map. Use the arrow keys to move and plus or minus to zoom."></div>
     <div class="picked" id="picked" aria-live="polite" hidden><p></p><button type="button" id="unpick">Clear</button></div>
     <div class="maptools"><div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zhome">Reset</button></div><label class="tog"><input type="checkbox" id="others" checked> Show other aircraft</label></div>
+    <div class="mapview"><select id="base" aria-label="Map picture"><option value="">Plain map</option><option value="day">Satellite, day</option><option value="night">Satellite, night</option></select><select id="satday" aria-label="Day of the satellite picture" hidden></select><label class="tog"><input type="checkbox" id="heat"> Show heat and fires</label></div>
+    <p class="sub" id="satnote" hidden></p>
     <p class="sub hint">Drag to move and pinch to zoom. Tap a plane to see the path it has flown, or a zone for details. Military aircraft always show.</p>
     <div class="legend" id="maplegend"></div>
     <p class="sub" id="airplanes"></p>
@@ -102,6 +104,7 @@
 <main id="empty" hidden><h2>No flight data yet</h2><p>Add your AeroAPI key and run the collector once. The first run loads about the last 10 days. Steps are in README.md.</p><p>See it with simulated data: <a href="?demo=normal">normal service</a> or <a href="?demo=halt">a halt</a>.</p></main>
 <div id="tip" class="tip" role="status" hidden></div>
 <script src="app.js"></script>
+<script src="sat.js?v=1"></script>
 <script src="airspace.js"></script>
 <script src="internet.js"></script>
 <script src="signals.js"></script>

@@ -7,6 +7,9 @@
   // What the map shows: its centre and width in degrees. The coastline data covers LIMIT, so the view stays inside it.
   const LIMIT = [-88.6, 17, -70.8, 29.8], FLAT = Math.cos(23 * Math.PI / 180), HOME = { x: -79.7, y: 23.4, w: 99 };   // opens fully zoomed out: fit() trims this to the edge of the map
   let V = { ...HOME }, tips = [], hits = [];
+  // Two layers: satellite pictures below, the drawn map above. Satellite passes are ready by about 22:00 UTC (day) and 11:00 UTC (night).
+  const under = document.createElement('div'), vec = document.createElement('div'); vec.className = 'vec'; $('map').append(under, vec);
+  const sat = satellite(under, LIMIT, { day: 22, night: 11 });
   const shape = () => { const W = Math.max(300, $('map').clientWidth || 340); return [W, Math.round(Math.min(W * .74, 540))]; };
   const fit = () => {
     const [W, h] = shape(), r = h / W * FLAT;                                  // degrees of latitude per degree of width
@@ -80,7 +83,8 @@
     const mid = (r) => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
     const straits = V.w < 7; tips = [];
     const tip = (html) => tips.push(html) - 1;
-    let s = `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="Map of airspace zones between Florida and Cuba. Details are listed below."><path d="${M.land.map(path).join('')}" fill="var(--land)"/>`;
+    let s = `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="Map of airspace zones between Florida and Cuba. Details are listed below.">${sat.on ? '' : `<path d="${M.land.map(path).join('')}" fill="var(--land)"/>`}`;
+    el.classList.toggle('photo', sat.on); sat.place({ x0, x1, y0, y1, W, h }, mapOnly !== true);
     // The Havana flight region: shaded while US airlines are barred from it, otherwise just outlined when zoomed out.
     const B = cur.find((n) => barring(n, now)), wide = V.w > 9.5;
     if (F && B) s += `<path class="z" data-i="${tip(`<b>US airlines barred</b><br>${esc(F.name)}<br>${span(B)}, ${esc(B.altitude || 'altitudes not stated')}`)}" d="${path(F.ring)}" fill="var(--critical)" fill-opacity=".2" stroke="var(--critical)" stroke-width="2"/>`;
@@ -136,7 +140,7 @@
       const i = tip(`<b>${esc(p.ident)}</b>, ${alt(p)}${where(p) ? '<br>' + where(p) : ''}`), a = X(p.lon), b = Y(p.lat);
       s += `<g>${icon_(p, a, b, 1.15, 'var(--c1)')}<circle class="z" data-i="${i}" data-p="${seenHere.length + j}" cx="${a}" cy="${b}" r="18" fill="transparent"/><text class="lab" x="${a + (a > W - 80 ? -13 : 13)}" y="${b - 8}" text-anchor="${a > W - 80 ? 'end' : 'start'}" font-weight="600">${esc(p.ident)}</text></g>`;
     }
-    el.innerHTML = s + '</svg>';
+    vec.innerHTML = s + '</svg>';
     $('airplanes').innerHTML = (Array.isArray(P) && misses ? `Positions from ${time(asOf)} ET, reconnecting. ` : '') + (P === null ? 'Loading live positions.' : P === false ? `Live plane positions are unavailable right now: ${esc(why)}. The page keeps trying.` :
       (P.length ? `<b>Live now:</b> ${P.map((p) => `${live(p.ident)} at ${alt(p)}${where(p) ? ', ' + where(p) : ''}`).join('; ')}. ` : 'No tracked Havana flight is showing right now. ') +
       (full && F && $('others').checked ? (() => { const l = others.filter((p) => inside([p.lon, p.lat], F.ring)), air = [...new Set(l.filter((p) => p.id).map((p) => p.id))].sort(); return `<b>In Cuban airspace now:</b> ${l.length ? `${l.length} other aircraft${air.length ? ` (${air.slice(0, 12).map(esc).join(', ')}${l.length > Math.min(12, air.length) ? ' and more' : ''})` : ''}` : 'no other aircraft showing'}. `; })() : '') +
@@ -234,12 +238,12 @@
   pane.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoom(Math.exp(e.deltaY * .004), e.clientX, e.clientY); }, { passive: false });
   pane.onkeydown = (e) => {
     const step = { ArrowLeft: [-.15, 0], ArrowRight: [.15, 0], ArrowUp: [0, .12], ArrowDown: [0, -.12] }[e.key];
-    if (step) { V.x += step[0] * V.w; V.y += step[1] * V.w; draw(true); } else if (e.key === '+' || e.key === '=') zoom(.6); else if (e.key === '-') zoom(1 / .6); else return;
+    if (step) { V.x += step[0] * V.w; V.y += step[1] * V.w; soon_(); } else if (e.key === '+' || e.key === '=') zoom(.6); else if (e.key === '-') zoom(1 / .6); else return;
     e.preventDefault();
   };
 
   setInterval(async () => { N = await allNotices().catch(() => N); }, 10 * 60e3);
-  $('others').onchange = () => draw(); draw(); setInterval(() => { if (!touch.size) draw(); }, 60e3);
+  satelliteControls(sat, () => draw()); $('others').onchange = () => draw(); draw(); setInterval(() => { if (!touch.size) draw(); }, 60e3);
   $('zin').onclick = () => zoom(.6); $('zout').onclick = () => zoom(1 / .6); $('zhome').onclick = () => { V = { ...HOME }; draw(); };
   let w = 0; new ResizeObserver(() => { const n = $('map').clientWidth; if (n && n !== w) { w = n; draw(); } }).observe($('map'));
   for (let i = 0; i < 40 && !S; i++) await new Promise((r) => setTimeout(r, 250));

@@ -54,3 +54,6 @@ details{background:var(--surface);border-radius:12px;padding:4px 16px;margin:12p
 @media(max-width:560px){#asof{order:3;width:100%}}
 .sub2{display:block;font-size:13px;color:var(--ink2);line-height:1.35;white-space:nowrap}
 .signup{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:12px 0;padding:12px 16px;border:1px solid var(--axis);border-radius:12px}.signup p{margin:0;flex:1 1 240px;color:var(--ink2);font-size:14px;line-height:1.4}.signup a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--ink);border-radius:8px;color:var(--ink);font-weight:600;font-size:15px;text-decoration:none}
+.map{position:relative}.map .sat{position:absolute;z-index:0;inset:0;overflow:hidden;background:var(--sea)}.map .sat img{position:absolute;display:block;max-width:none;pointer-events:none;transition:opacity .25s}.map .vec{position:relative;z-index:1}.map .vec svg{background:none}
+.map.photo{--sea:#0b1722;--ink:#fff;--ink2:#dbe4ec;--air:#eef3f8;--mil:#4dffc3;--surface:#0b1722}
+.mapview{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px}#satnote{margin:6px 0 0}

@@ -96,3 +96,4 @@ Hourly traffic from Cloudflare Radar, compared with the median for the same hour
 ## Preview and tests
 
 `npm start` without a key, then open `/?demo=normal` or `/?demo=halt` for simulated data. Run `npm test` for the tests.
+- **Satellite pictures** (`public/sat.js`) come straight from NASA GIBS in the visitor's browser: free, no key. The same file is used in taiwan-tracker.
