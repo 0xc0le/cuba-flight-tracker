@@ -151,3 +151,14 @@ test('cancelled flights change an airline from flying, using the airport lists',
   assert.deepEqual(r, { 'Air Europa': ['cancelled', 1], Copa: ['some', 1], Viva: ['flying', undefined], 'Aeroméxico': ['idle', undefined] });
   assert.equal(analyze({ flights, coverage: cov(), now }).foreign.find((x) => x.airline === 'Air Europa').state, 'flying');       // no lists, no guess
 });
+test('strike sites are complete, in the region and never in the future', async () => {
+  const { strikes } = JSON.parse(await fs.readFile(new URL('../public/strikes.json', import.meta.url), 'utf8'));
+  for (const q of strikes) {
+    assert.ok(q.place && q.by && q.detail, 'place, by and detail are required');
+    assert.match(q.date, /^\d{4}-\d\d-\d\d$/); assert.match(q.url, /^https:\/\//);
+    assert.ok(q.lat > 19 && q.lat < 24.5 && q.lon > -85.5 && q.lon < -73.5, `${q.place}: outside the Cuba area`);
+    assert.ok(Date.parse(q.time || q.date + 'T05:00:00Z') <= Date.now(), `${q.place}: in the future`);
+    if (q.time) { assert.match(q.time, /^\d{4}-\d\d-\d\dT\d\d:\d\d:00Z$/); assert.equal(new Date(q.time).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), q.date, `${q.place}: date is not the Eastern date of time`); }
+  }
+  assert.equal(new Set(strikes.map((q) => q.place + q.date + (q.time || ''))).size, strikes.length, 'duplicate site');
+});
