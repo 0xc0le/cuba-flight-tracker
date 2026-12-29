@@ -1,5 +1,7 @@
 // 1. Relay: aircraft in the air near Florida and Cuba, and the path a chosen aircraft has flown, for the flight tracker page.
-// 2. Timer: starts the tracker's hourly update on GitHub. Needs a cron trigger (5 * * * *) and a secret named GITHUB_TOKEN.
+// 2. Timer: starts updates on GitHub. Needs the secret GITHUB_TOKEN, allowed to run Actions in all three repos, and two cron triggers:
+//    5 * * * *           every hour: Cuba flights, Taiwan data and Telegram alerts
+//    20,35,50 * * * *    in between: Telegram alerts only
 // Positions and flown paths come from adsb.lol. A free key (secret ADSBLOL_KEY) gives this Worker its own daily allowance;
 // without one it shares 500 requests a day with everyone else on the same Cloudflare address.
 // Two overlapping circles cover the Florida Straits and all of Cuban airspace. A separate list of military aircraft, asked for
@@ -8,7 +10,8 @@ const AREAS = [[24.5, -82.5], [21, -77]];
 const EDGE = [-90, 16, -69, 31];
 const EVERY = 60000;                                                  // each refresh costs two requests, or three with the military list
 const SITE = "https://cuba.monitoringsituations.xyz";
-const START = "https://api.github.com/repos/0xc0le/cuba-flight-tracker/actions/workflows/track.yml/dispatches";
+const start = (repo, file) => `https://api.github.com/repos/0xc0le/${repo}/actions/workflows/${file}/dispatches`;
+const START = start("cuba-flight-tracker", "track.yml"), ALERTS = start("monitoring-situations", "alerts.yml"), TAIWAN = start("taiwan-tracker", "update.yml");
 const AGENT = { "user-agent": "cuba-flight-tracker (https://0xc0le.github.io/cuba-flight-tracker/)" };
 let saved = null, savedAt = 0, busy = 0, resumeAt = 0, keyRefused = 0, mil = [], milAt = 0;
 const last = AREAS.map(() => ({ reply: "none yet", at: 0, data: null })), PATIENCE = 25000;   // adsb.lol can take many seconds when busy
@@ -107,7 +110,7 @@ export default {
       await update(env).done.catch(() => {});
       const g = env?.GITHUB_TOKEN ? await fetch(START.replace("/dispatches", ""), { headers: { ...AGENT, authorization: "Bearer " + env.GITHUB_TOKEN.trim(), accept: "application/vnd.github+json" }, cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(8000) }).then((r) => "HTTP " + r.status, () => "no answer") : "not set";
       return new Response(JSON.stringify({
-        version: 7, adsbKey: !env?.ADSBLOL_KEY ? "not set" : keyRefused ? "refused by adsb.lol" : "set", positions: last.map((m) => m.reply), militaryOnMap: mil.length, resting: Date.now() < resumeAt,
+        version: 8, adsbKey: !env?.ADSBLOL_KEY ? "not set" : keyRefused ? "refused by adsb.lol" : "set", positions: last.map((m) => m.reply), militaryOnMap: mil.length, resting: Date.now() < resumeAt,
         positionsAge: savedAt ? Math.round((Date.now() - savedAt) / 1000) + " s" : "none", githubKey: g === "HTTP 200" ? "accepted" : g,
       }, null, 1), { headers: { ...headers, "cache-control": "no-store" } });
     }
@@ -137,13 +140,18 @@ export default {
   // Runs only on the timer. Visitors to the Worker's address cannot start an update.
   async scheduled(event, env) {
     if (!env.GITHUB_TOKEN) throw new Error("The GITHUB_TOKEN secret is not set");
-    const r = await fetch(START, {
-      method: "POST",
-      headers: { authorization: "Bearer " + env.GITHUB_TOKEN.trim(), accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "cuba-flight-tracker" },
-      body: JSON.stringify({ ref: "main" }),
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!r.ok) throw new Error("GitHub refused to start the update: HTTP " + r.status);
-    console.log("Update started");
+    // One that fails must not stop the others.
+    const jobs = !event.cron || event.cron.startsWith("5 ") ? [START, TAIWAN, ALERTS] : [ALERTS], failed = [];
+    for (const url of jobs) {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { authorization: "Bearer " + env.GITHUB_TOKEN.trim(), accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "cuba-flight-tracker" },
+        body: JSON.stringify({ ref: "main" }),
+        signal: AbortSignal.timeout(15000),
+      }).catch(() => ({ ok: false, status: "no answer" }));
+      if (!r.ok) failed.push(`${url.split("/")[5]}: ${r.status}`);
+    }
+    if (failed.length) throw new Error("GitHub refused to start: " + failed.join(", "));
+    console.log("Started " + jobs.length);
   },
 };
