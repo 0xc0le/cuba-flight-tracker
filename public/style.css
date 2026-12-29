@@ -57,3 +57,4 @@ details{background:var(--surface);border-radius:12px;padding:4px 16px;margin:12p
 .map{position:relative}.map .sat{position:absolute;z-index:0;inset:0;overflow:hidden;background:var(--sea)}.map .sat img{position:absolute;display:block;max-width:none;pointer-events:none;transition:opacity .25s}.map .vec{position:relative;z-index:1}.map .vec svg{background:none}
 .map.photo{--sea:#0b1722;--ink:#fff;--ink2:#dbe4ec;--air:#eef3f8;--mil:#4dffc3;--surface:#0b1722}
 .mapview{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px}#satnote{margin:6px 0 0}
+.map .sat .heat{filter:drop-shadow(1px 0 #ff2d2d) drop-shadow(-1px 0 #ff2d2d) drop-shadow(0 1px #ff2d2d) drop-shadow(0 -1px #ff2d2d)}
