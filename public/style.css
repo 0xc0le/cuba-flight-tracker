@@ -53,3 +53,4 @@ details{background:var(--surface);border-radius:12px;padding:4px 16px;margin:12p
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .theme .sun{display:block}:root:not([data-theme=light]) .theme .moon{display:none}}
 @media(max-width:560px){#asof{order:3;width:100%}}
 .sub2{display:block;font-size:13px;color:var(--ink2);line-height:1.35;white-space:nowrap}
+.signup{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:12px 0;padding:12px 16px;border:1px solid var(--axis);border-radius:12px}.signup p{margin:0;flex:1 1 240px;color:var(--ink2);font-size:14px;line-height:1.4}.signup a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--ink);border-radius:8px;color:var(--ink);font-weight:600;font-size:15px;text-decoration:none}
