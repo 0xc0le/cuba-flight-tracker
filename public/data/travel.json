@@ -1,0 +1,13 @@
+{
+ "checked": "2026-12-30T01:06:09.210Z",
+ "published": "2026-12-30T01:06:01.000Z",
+ "places": {
+  "Cuba": {
+   "level": 3,
+   "issued": "2026-12-28",
+   "reason": "Unrest, crime, unreliable electric power, and the U.S. prohibition on U.S. citizen travel to, from, or within Cuba for tourist activities",
+   "staff": "none found"
+  }
+ },
+ "error": "cu.usembassy.gov answered HTTP 403"
+}
