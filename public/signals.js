@@ -1,14 +1,19 @@
 // State Department and embassy alerts, and the timeline. Uses helpers from app.js.
 (async () => {
   if (demo) return;
-  const [A, T] = await Promise.all([get('alerts.json').catch(() => null), get('events.json').catch(() => null)]);
+  const [hand, T, F] = await Promise.all([get('alerts.json').catch(() => null), get('events.json').catch(() => null), get('data/travel.json').catch(() => null)]);
+  // The State Department and embassy feeds come first. alerts.json, kept by hand, is the fallback.
+  const C = F?.places?.Cuba, A = !C && !hand ? null : {
+    advisory: C ? { ...C, url: 'https://travel.state.gov/en/international-travel/travel-advisories/cuba.html' } : hand.advisory, checked: C ? F.checked : hand.checked,
+    embassyStaff: C && C.staff !== 'none found' ? C.staff : hand?.embassyStaff, alerts: F?.alerts || hand?.alerts || [],
+  };
   const link = (u, t = 'Source') => /^https:/.test(u || '') ? `<a href="${esc(u)}">${t}</a>` : '';
   if (A) {
     const L = { 1: ['Exercise normal precautions', '--good', 'ok'], 2: ['Exercise increased caution', '--warning', 'down'], 3: ['Reconsider travel', '--serious', 'down'], 4: ['Do not travel', '--critical', 'stop'] }[A.advisory.level];
     const staff = { 'ordered departure': '<b>Embassy staff have been ordered to leave.</b>', 'authorized departure': '<b>Embassy staff may leave voluntarily (authorized departure).</b>' }[A.embassyStaff] || 'No embassy staff departure order was found.';
     const old = (Date.now() - Date.parse(A.checked)) / H > 24;
     $('official').hidden = false;
-    $('advisory').innerHTML = `<span class="adv">${icon(L[2], L[1])}<b>Level ${A.advisory.level} of 4: ${L[0]}</b></span> ${esc(A.advisory.reason)}. In place since ${dlabel(A.advisory.issued, { month: 'short', day: 'numeric', year: 'numeric' })}. ${staff} ${link(A.advisory.url, 'State Department')}`;
+    $('advisory').innerHTML = `<span class="adv">${icon(L[2], L[1])}<b>Level ${A.advisory.level} of 4: ${L[0]}</b></span> ${A.advisory.reason ? esc(A.advisory.reason) + '. ' : ''}In place since ${dlabel(A.advisory.issued, { month: 'short', day: 'numeric', year: 'numeric' })}. ${staff} ${link(A.advisory.url, 'State Department')}`;
     $('alerts').innerHTML = A.alerts.slice(0, 4).map((a) => `<li><b>${dlabel(a.date)}: ${esc(a.title)}.</b> <span>${esc(a.detail)} ${link(a.url, 'Embassy')}</span></li>`).join('');
     $('alertnote').textContent = `Last checked ${time(A.checked)} ET.` + (old ? ' That is over a day ago, so this may be out of date.' : '');
   }
