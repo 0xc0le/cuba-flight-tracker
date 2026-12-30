@@ -58,3 +58,5 @@ details{background:var(--surface);border-radius:12px;padding:4px 16px;margin:12p
 .map.photo{--sea:#0b1722;--ink:#fff;--ink2:#dbe4ec;--air:#eef3f8;--mil:#4dffc3;--surface:#0b1722}
 .mapview{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px}#satnote{margin:6px 0 0}
 .map .sat .heat{filter:drop-shadow(1px 0 #ff2d2d) drop-shadow(-1px 0 #ff2d2d) drop-shadow(0 1px #ff2d2d) drop-shadow(0 -1px #ff2d2d)}
+.brief{display:none}
+@media(max-width:560px){.stack,.stack tbody{display:block}.stack thead{display:none}.stack tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:10px 0;border-top:1px solid var(--grid)}.stack tr:first-child{border-top:0}.stack td{display:none;padding:0;border:0;white-space:normal}.stack td:first-child{display:block;font-size:15px;font-weight:600}#routes td:nth-child(2){display:block;font-size:15px}.stack td:nth-child(2):not(#routes td),#routes td:nth-child(3){display:block;margin-left:auto}.stack .sub2{display:none}.stack .brief{display:block;flex:1 0 100%;color:var(--ink2);line-height:1.4}.stack td:only-child{display:block;font-weight:400}}

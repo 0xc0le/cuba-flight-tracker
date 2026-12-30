@@ -6,7 +6,7 @@
 <title>Cuba SITREP</title>
 <meta name="description" content="US–Cuba flights, airspace closures, travel alerts and events, updated through the day.">
 <script>try{const t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch{}</script>
-<script src="site.js?v=1"></script>
+<script src="site.js?v=2"></script>
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme:dark)">
 <meta property="og:title" content="Cuba SITREP"><meta property="og:description" content="US–Cuba flights, airspace, alerts and events"><meta property="og:type" content="website"><meta property="og:url" content="https://cuba.monitoringsituations.xyz/"><meta property="og:image" content="https://cuba.monitoringsituations.xyz/share.png"><meta name="twitter:card" content="summary_large_image">
@@ -65,7 +65,7 @@
   <section>
     <h2>Other airlines flying to Havana</h2>
     <p class="sub">Non-US passenger airlines seen since tracking began on Dec 17. “Cancelled” means every flight due within 24 hours is cancelled. “None due” means none is on the airport’s list, which is normal for airlines that fly once or twice a week.</p>
-    <div class="scroll"><table id="foreign"></table></div>
+    <div class="scroll"><table id="foreign" class="stack"></table></div>
   </section>
   <section id="net" hidden>
     <h2>Cuba’s internet traffic</h2>
@@ -77,7 +77,7 @@
   </section>
   <section>
     <h2>Routes</h2>
-    <div class="scroll"><table id="routes"></table></div>
+    <div class="scroll"><table id="routes" class="stack"></table></div>
   </section>
   <section>
     <h2>Havana arrivals board</h2>
