@@ -69,3 +69,14 @@ test('visitors who arrive together share one refresh, and an abandoned one does 
     assert.deepEqual(await Promise.all([get(), get(), get()]), [200, 200, 200]); assert.ok(calls - n <= 3, String(calls - n));
   } finally { globalThis.fetch = real; Date.now = now; }
 });
+test('the Middle East map gets military aircraft there only, without IDs, from one request', async () => {
+  const w = (await import('../relay/worker.js?gulf')).default, real = globalThis.fetch, calls = []; let ok = true; const now = Date.now;
+  globalThis.fetch = async (u) => { calls.push(String(u)); return ok ? Response.json({ ac: [{ hex: 'ae1111', flight: 'LAGR1', r: '58-0001', t: 'K35R', lat: 26.12345, lon: 51, alt_baro: 24000, seen_pos: 2 }, { hex: 'ae2222', lat: 22, lon: -74, alt_baro: 9000 }, { hex: 'ae3333', lat: 25, lon: 51, alt_baro: 'ground' }, { hex: 'ae4444', alt_baro: 9000, lastPosition: { lat: 25, lon: 51, seen_pos: 900 } }] }) : new Response('', { status: 500 }); };
+  try {
+    const get = () => w.fetch(new Request('https://x/?area=mideast'), {}), [a, b] = await Promise.all([get(), get()]), text = await a.text();
+    assert.equal(a.headers.get('access-control-allow-origin'), 'https://middleeast.monitoringsituations.xyz'); assert.equal(b.status, 200);
+    assert.deepEqual(JSON.parse(text).planes, [{ type: 'K35R', lat: 26.123, lon: 51, alt: 24000, track: undefined, speed: undefined, age: 2 }].map((p) => JSON.parse(JSON.stringify(p)))); assert.doesNotMatch(text, /ae1111|LAGR|58-0001/);
+    assert.deepEqual(calls, ['https://api.adsb.lol/v2/mil']);
+    ok = false; Date.now = () => now() + 400e3; assert.equal((await get()).status, 502);
+  } finally { globalThis.fetch = real; Date.now = now; }
+});

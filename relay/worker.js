@@ -1,4 +1,5 @@
 // 1. Relay: aircraft in the air near Florida and Cuba, and the path a chosen aircraft has flown, for the flight tracker page.
+//    With ?area=mideast: military aircraft over the Middle East only, for that tracker's map.
 // 2. Timer: starts updates on GitHub. Needs the secret GITHUB_TOKEN, allowed to run Actions in all four repos, and two cron triggers:
 //    5 * * * *           every hour: Cuba flights, Taiwan and Middle East data, and Telegram alerts
 //    20,35,50 * * * *    in between: Telegram alerts only
@@ -8,12 +9,13 @@
 // every other minute, fills in the rest of the map (north Florida, the Bahamas, Haiti).
 const AREAS = [[24.5, -82.5], [21, -77]];
 const EDGE = [-90, 16, -69, 31];
+const GULF = [22, 9, 68, 44];                                         // the Middle East map: west, south, east, north
 const EVERY = 60000;                                                  // each refresh costs two requests, or three with the military list
-const SITE = "https://cuba.monitoringsituations.xyz";
+const SITE = "https://cuba.monitoringsituations.xyz", SITE2 = "https://middleeast.monitoringsituations.xyz";
 const start = (repo, file) => `https://api.github.com/repos/0xc0le/${repo}/actions/workflows/${file}/dispatches`;
 const START = start("cuba-flight-tracker", "track.yml"), ALERTS = start("monitoring-situations", "alerts.yml"), TAIWAN = start("taiwan-tracker", "update.yml"), MIDEAST = start("mideast-tracker", "update.yml");
 const AGENT = { "user-agent": "cuba-flight-tracker (https://0xc0le.github.io/cuba-flight-tracker/)" };
-let saved = null, savedAt = 0, busy = 0, resumeAt = 0, keyRefused = 0, mil = [], milAt = 0;
+let saved = null, savedAt = 0, busy = 0, resumeAt = 0, keyRefused = 0, mil = [], milAt = 0, gulf = [], listAt = 0;   // listAt: when the military list last arrived
 const last = AREAS.map(() => ({ reply: "none yet", at: 0, data: null })), PATIENCE = 25000;   // adsb.lol can take many seconds when busy
 
 // Asks adsb.lol with the key. If the key itself is refused, carries on without it for 10 minutes.
@@ -32,8 +34,20 @@ async function military(env) {
   const r = await ask("https://api.adsb.lol/v2/mil", env, { cacheTtlByStatus: { "200-299": 55, "300-599": 0 }, cacheEverything: true }, PATIENCE);
   if (!r.ok) return;
   const list = (await r.json()).ac;
-  if (Array.isArray(list)) mil = list.map((a) => a.lat == null && a.lastPosition ? { ...a, ...a.lastPosition } : a)
-    .filter((a) => a.lon > EDGE[0] && a.lat > EDGE[1] && a.lon < EDGE[2] && a.lat < EDGE[3]).map((a) => ({ ...a, dbFlags: (a.dbFlags || 0) | 1, at: Date.now() - (a.seen_pos || 0) * 1000 }));
+  if (!Array.isArray(list)) return;
+  const all = list.map((a) => a.lat == null && a.lastPosition ? { ...a, ...a.lastPosition } : a), here = ([w, s, e, n]) => all.filter((a) => a.lon > w && a.lat > s && a.lon < e && a.lat < n).map((a) => ({ ...a, dbFlags: (a.dbFlags || 0) | 1, at: Date.now() - (a.seen_pos || 0) * 1000 }));
+  mil = here(EDGE); gulf = here(GULF); listAt = Date.now();
+}
+
+// The Middle East map uses the same list, so it adds no other request. Sent without IDs or callsigns.
+async function mideast(env) {
+  const t = Date.now();
+  if (t - milAt >= 110000 && t >= resumeAt) await military(env).catch(() => {});
+  // Another visitor's request may be fetching the first list: wait for it to arrive.
+  else while (!listAt && t >= resumeAt && Date.now() - milAt < 26000 && Date.now() - t < 26000) await new Promise((r) => setTimeout(r, 250));
+  if (!listAt || Date.now() - listAt > 300000) return null;
+  const planes = gulf.map((a) => ({ type: a.t || "", lat: +a.lat.toFixed(3), lon: +a.lon.toFixed(3), alt: a.alt_baro, speed: a.gs, track: a.track, age: Math.round((Date.now() - a.at) / 1000) })).filter((a) => a.alt !== "ground" && a.age < 600);
+  return JSON.stringify({ time: new Date(listAt).toISOString(), source: "adsb.lol", planes });
 }
 
 async function area([lat, lon], env, mem) {
@@ -110,9 +124,15 @@ export default {
       await update(env).done.catch(() => {});
       const g = env?.GITHUB_TOKEN ? await fetch(START.replace("/dispatches", ""), { headers: { ...AGENT, authorization: "Bearer " + env.GITHUB_TOKEN.trim(), accept: "application/vnd.github+json" }, cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(8000) }).then((r) => "HTTP " + r.status, () => "no answer") : "not set";
       return new Response(JSON.stringify({
-        version: 9, adsbKey: !env?.ADSBLOL_KEY ? "not set" : keyRefused ? "refused by adsb.lol" : "set", positions: last.map((m) => m.reply), militaryOnMap: mil.length, resting: Date.now() < resumeAt,
+        version: 10, adsbKey: !env?.ADSBLOL_KEY ? "not set" : keyRefused ? "refused by adsb.lol" : "set", positions: last.map((m) => m.reply), militaryOnMap: mil.length, militaryMideast: gulf.length, resting: Date.now() < resumeAt,
         positionsAge: savedAt ? Math.round((Date.now() - savedAt) / 1000) + " s" : "none", githubKey: g === "HTTP 200" ? "accepted" : g,
       }, null, 1), { headers: { ...headers, "cache-control": "no-store" } });
+    }
+
+    if (query.get("area") === "mideast") {
+      headers["access-control-allow-origin"] = SITE2;
+      const body = await mideast(env);
+      return body ? new Response(body, { headers }) : fail(Date.now() < resumeAt ? 429 : 502, "Live positions unavailable");
     }
 
     // The path one aircraft has flown today, passed straight through.
