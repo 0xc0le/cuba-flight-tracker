@@ -2,10 +2,10 @@
 (async () => {
   if (demo) return;
   const [hand, T, F] = await Promise.all([get('alerts.json').catch(() => null), get('events.json').catch(() => null), get('data/travel.json').catch(() => null)]);
-  // The State Department and embassy feeds come first. alerts.json, kept by hand, is the fallback.
+  // The State Department feed comes first for the advisory. alerts.json, kept by hand, is the fallback and holds the embassy alerts.
   const C = F?.places?.Cuba, A = !C && !hand ? null : {
     advisory: C ? { ...C, url: 'https://travel.state.gov/en/international-travel/travel-advisories/cuba.html' } : hand.advisory, checked: C ? F.checked : hand.checked,
-    embassyStaff: C && C.staff !== 'none found' ? C.staff : hand?.embassyStaff, alerts: F?.alerts || hand?.alerts || [],
+    embassyStaff: C && C.staff !== 'none found' ? C.staff : hand?.embassyStaff, alerts: hand?.alerts || [],
   };
   const link = (u, t = 'Source') => /^https:/.test(u || '') ? `<a href="${esc(u)}">${t}</a>` : '';
   if (A) {

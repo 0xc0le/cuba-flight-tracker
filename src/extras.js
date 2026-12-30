@@ -10,10 +10,10 @@ import { pathToFileURL } from 'node:url';
 
 async function travel(dir) {
   const file = path.join(dir, 'travel.json'), old = await fs.readFile(file, 'utf8').then(JSON.parse).catch(() => ({}));
-  const { out, bad } = await collectTravel(old, { places: { Cuba: 'Cuba' }, embassy: 'https://cu.usembassy.gov/category/alert/feed/', agent: 'cuba-flight-tracker (https://github.com/0xc0le/cuba-flight-tracker)' });
+  const { out, bad } = await collectTravel(old, { places: { Cuba: 'Cuba' }, agent: 'cuba-flight-tracker (https://github.com/0xc0le/cuba-flight-tracker)' });
   await fs.writeFile(file, JSON.stringify(out, null, 1) + '\n');
   if (bad.length) throw new Error(bad.join('. '));
-  console.log(`Travel advice: Cuba level ${out.places.Cuba.level}, ${out.alerts.length} embassy alerts`);
+  console.log(`Travel advice: Cuba level ${out.places.Cuba.level}`);
 }
 
 export async function collectExtras() {
