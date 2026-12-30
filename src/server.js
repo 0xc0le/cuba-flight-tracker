@@ -10,7 +10,7 @@ const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'pu
 const PORT = Number(process.env.PORT || 8080);
 const EVERY = Number(process.env.POLL_HOURS || 4) * 3600e3;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.csv': 'text/csv; charset=utf-8' };
-const FILES = new Set(['index.html', 'app.js', 'style.css', 'events.json', 'airspace.js', 'internet.js', 'signals.js', 'markets.js', 'alerts.json', 'map.json', 'notices.json', 'fir.json', 'demo-normal.json', 'demo-halt.json']);
+const FILES = new Set(['index.html', 'app.js', 'style.css', 'site.css', 'site.js', 'sat.js', 'icon.svg', 'icon.png', 'share.png', 'events.json', 'airspace.js', 'internet.js', 'signals.js', 'markets.js', 'alerts.json', 'map.json', 'notices.json', 'fir.json', 'demo-normal.json', 'demo-halt.json']);
 const DATA = new Set(['data/summary.json', 'data/airspace.json', 'data/internet.json', 'data/markets.json', 'data/notams.json', 'data/daily.csv']);
 
 http.createServer(async (req, res) => {

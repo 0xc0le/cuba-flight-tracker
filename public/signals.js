@@ -9,7 +9,7 @@
   };
   const link = (u, t = 'Source') => /^https:/.test(u || '') ? `<a href="${esc(u)}">${t}</a>` : '';
   if (A) {
-    const L = { 1: ['Exercise normal precautions', '--good', 'ok'], 2: ['Exercise increased caution', '--warning', 'down'], 3: ['Reconsider travel', '--serious', 'down'], 4: ['Do not travel', '--critical', 'stop'] }[A.advisory.level];
+    const L = { 1: ['Exercise normal precautions', '--good', 'ok'], 2: ['Exercise increased caution', '--warning', 'alert'], 3: ['Reconsider travel', '--serious', 'alert'], 4: ['Do not travel', '--critical', 'stop'] }[A.advisory.level];
     const staff = { 'ordered departure': '<b>Embassy staff have been ordered to leave.</b>', 'authorized departure': '<b>Embassy staff may leave voluntarily (authorized departure).</b>' }[A.embassyStaff] || 'No embassy staff departure order was found.';
     const old = (Date.now() - Date.parse(A.checked)) / H > 24;
     $('official').hidden = false;
@@ -19,7 +19,7 @@
   }
   if (T?.length) {
     const K = { military: 'Military', diplomacy: 'Diplomacy', airspace: 'Airspace', flights: 'Flights', cuba: 'In Cuba' };
-    const row = (e) => `<li><time datetime="${esc(e.time || e.date)}">${dlabel(e.date)}${e.time ? `<small>${e.approx ? '~' : ''}${time(e.time, { hour: 'numeric', minute: '2-digit' })}</small>` : ''}</time><div><b>${esc(e.label)}</b><br><span>${esc(e.detail)}</span><br><span class="meta">${K[e.kind] || 'Other'} · ${e.basis === 'official' ? 'Officially confirmed' : 'Reported by news media'} · ${link(e.url)}</span></div></li>`;
+    const row = (e) => `<li><time datetime="${esc(e.time || e.date)}">${dlabel(e.date)}${e.time ? `<small>${e.approx ? '~' : ''}${time(e.time, { hour: 'numeric', minute: '2-digit' })}</small>` : ''}</time><div><b>${esc(e.label)}</b><br><span>${esc(e.detail)}</span><br><span class="meta">${K[e.kind] || 'Other'} · ${e.basis === 'official' ? 'Officially confirmed' : 'Reported by news media'} <span class="nb">· ${link(e.url)}</span></span></div></li>`;
     // Newest first. An entry without a time keeps its place in the file: just after the timed entry before it.
     let day = '', at = ''; const all = T.map((e, i) => { if (e.date !== day) at = ''; day = e.date; at = e.time || at; return { ...e, at, i }; }).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at) || b.i - a.i);
     $('timeline').hidden = false;

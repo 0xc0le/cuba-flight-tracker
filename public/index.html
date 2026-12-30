@@ -1,25 +1,50 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-site="cuba">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cuba SITREP</title>
 <meta name="description" content="US–Cuba flights, airspace closures, travel alerts and events, updated through the day.">
 <script>try{const t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch{}</script>
-<link rel="icon" href="data:,">
+<script src="site.js?v=1"></script>
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme:dark)">
+<meta property="og:title" content="Cuba SITREP"><meta property="og:description" content="US–Cuba flights, airspace, alerts and events"><meta property="og:type" content="website"><meta property="og:url" content="https://cuba.monitoringsituations.xyz/"><meta property="og:image" content="https://cuba.monitoringsituations.xyz/share.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="site.css?v=1">
 </head>
 <body>
-<header class="top"><div class="brand"><h1>Cuba SITREP</h1><p class="tag">US–Cuba flights, airspace, alerts and events</p></div><p id="asof"></p>
+<header class="top"><div class="brand"><h1>Cuba SITREP</h1><p class="tag">US–Cuba flights, airspace, alerts and events</p></div>
 <button class="theme" id="theme" type="button" aria-label="Switch between light and dark mode" title="Light or dark mode"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg></button></header>
+<nav class="sites" id="sites" aria-label="Trackers"></nav>
 <div id="demo" class="demo" hidden><b>Simulated data.</b> Invented flights, for showing how the page behaves. <span id="demolinks"></span></div>
 <main id="main" hidden>
   <section id="status" class="status" aria-live="polite"></section>
   <section class="next" id="next" hidden></section>
-  <aside class="signup"><p>Get a message when the flight ban changes, US flights resume, a strike is confirmed or there is major military or diplomatic news. The channel covers Taiwan too. Posts can arrive hours after the news.</p><a href="https://t.me/monitoringsituationsxyz" target="_blank" rel="noopener">Get alerts on Telegram</a></aside>
+  <aside class="signup"><p>Big changes, sent to your phone. Posts can arrive hours after the news.</p><a href="https://t.me/monitoringsituationsxyz" target="_blank" rel="noopener">Telegram alerts</a></aside>
   <section class="facts" id="facts"></section>
+  <section id="air" hidden>
+    <h2>Airspace map</h2>
+    <p class="airnow" id="airnow"></p>
+    <div class="plot map" id="map" tabindex="0" role="group" aria-label="Movable map. Use the arrow keys to move and plus or minus to zoom."></div>
+    <div class="picked" id="picked" aria-live="polite" hidden><p></p><button type="button" id="unpick">Clear</button></div>
+    <div class="maptools"><div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zhome">Reset</button></div><select id="base" aria-label="Map picture"><option value="">Plain map</option><option value="day">Satellite, day</option><option value="night">Satellite, night</option></select><select id="satday" aria-label="Day of the satellite picture" hidden></select><label class="tog"><input type="checkbox" id="heat"> Show heat and fires</label><label class="tog"><input type="checkbox" id="others" checked> Show other aircraft</label></div>
+    <p class="sub" id="satnote" hidden></p>
+    <div class="legend" id="maplegend"></div>
+    <p class="sub" id="airplanes"></p>
+    <ul class="airlist" id="airlist"></ul>
+    <details id="airmore" hidden><summary>Routine, ended and local notices</summary><ul class="airlist" id="airold"></ul></details>
+    <p class="sub hint">Drag to move and pinch to zoom. Tap a plane to see the path it has flown, or a zone for details. Military aircraft always show.</p>
+    <p class="sub" id="airnote"></p>
+  </section>
+  <section id="timeline" hidden>
+    <h2>Timeline</h2>
+    <p class="sub">Newest first. Times are Eastern, shown only when a source gives one.</p>
+    <ol class="tl" id="tl"></ol>
+    <details id="tlmore" hidden><summary>Earlier events</summary><ol class="tl" id="tlold"></ol></details>
+  </section>
   <section id="official" hidden>
-    <h2>US travel warnings for Cuba</h2>
+    <h2>US travel advice</h2>
     <p class="airnow" id="advisory"></p>
     <ol class="events" id="alerts"></ol>
     <p class="sub" id="alertnote"></p>
@@ -31,12 +56,6 @@
     <div class="legend" id="legend"></div>
     <div class="plot" id="bars"></div>
   </section>
-  <section id="timeline" hidden>
-    <h2>Timeline of events</h2>
-    <p class="sub">Newest first. Times are Eastern, shown only when a source gives one.</p>
-    <ol class="tl" id="tl"></ol>
-    <details id="tlmore" hidden><summary>Earlier events</summary><ol class="tl" id="tlold"></ol></details>
-  </section>
   <section>
     <h2>US service against everyone else</h2>
     <p class="sub">7-day average of daily landings. If only the US line falls, the change is specific to US service. If both fall, look for an airport or airspace closure.</p>
@@ -47,28 +66,6 @@
     <h2>Other airlines flying to Havana</h2>
     <p class="sub">Non-US passenger airlines seen since tracking began on Dec 17. “Cancelled” means every flight due within 24 hours is cancelled. “None due” means none is on the airport’s list, which is normal for airlines that fly once or twice a week.</p>
     <div class="scroll"><table id="foreign"></table></div>
-  </section>
-  <section id="air" hidden>
-    <div class="head"><h2>Airspace warnings and restrictions</h2></div>
-    <p class="airnow" id="airnow"></p>
-    <div class="plot map" id="map" tabindex="0" role="group" aria-label="Movable map. Use the arrow keys to move and plus or minus to zoom."></div>
-    <div class="picked" id="picked" aria-live="polite" hidden><p></p><button type="button" id="unpick">Clear</button></div>
-    <div class="maptools"><div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zhome">Reset</button></div><label class="tog"><input type="checkbox" id="others" checked> Show other aircraft</label></div>
-    <div class="mapview"><select id="base" aria-label="Map picture"><option value="">Plain map</option><option value="day">Satellite, day</option><option value="night">Satellite, night</option></select><select id="satday" aria-label="Day of the satellite picture" hidden></select><label class="tog"><input type="checkbox" id="heat"> Show heat and fires</label></div>
-    <p class="sub" id="satnote" hidden></p>
-    <p class="sub hint">Drag to move and pinch to zoom. Tap a plane to see the path it has flown, or a zone for details. Military aircraft always show.</p>
-    <div class="legend" id="maplegend"></div>
-    <p class="sub" id="airplanes"></p>
-    <ul class="airlist" id="airlist"></ul>
-    <p class="sub" id="airnote"></p>
-  </section>
-  <section id="odds" hidden>
-    <h2>Betting odds on US military action</h2>
-    <p class="airnow" id="oddsnow"></p>
-    <ul class="odds" id="oddslist"></ul>
-    <div class="plot" id="oddschart"></div>
-    <p class="sub" id="oddsclosed"></p>
-    <p class="sub" id="oddsnote"></p>
   </section>
   <section id="net" hidden>
     <h2>Cuba’s internet traffic</h2>
@@ -84,8 +81,17 @@
   </section>
   <section>
     <h2>Havana arrivals board</h2>
-    <p class="sub">Regular US flights, past 48 hours and next 24, Eastern time. Tap a flight number to see it live on FlightAware.</p>
+    <p class="sub">Regular US flights due in the next 24 hours, Eastern time. Tap a flight number to see it live on FlightAware.</p>
     <div class="scroll"><table id="board"></table></div>
+    <details id="boardmore" hidden><summary>Past 48 hours</summary><div class="scroll"><table id="boardold"></table></div></details>
+  </section>
+  <section id="odds" hidden>
+    <h2>Betting odds</h2>
+    <p class="airnow" id="oddsnow"></p>
+    <ul class="odds" id="oddslist"></ul>
+    <div class="plot" id="oddschart"></div>
+    <p class="sub" id="oddsclosed"></p>
+    <p class="sub" id="oddsnote"></p>
   </section>
   <details><summary>Daily numbers as a table</summary><div class="scroll"><table id="daily"></table></div><p id="csv"><a href="data/daily.csv">Download CSV</a></p></details>
   <details><summary>How status is decided</summary>
