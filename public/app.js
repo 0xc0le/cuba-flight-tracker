@@ -171,7 +171,7 @@ const live = (id) => { const m = /^([A-Z][A-Z0-9])(\d+)$/.exec(id || ''); return
 // Status plus what the airport's lists show: how many were cancelled within a day either way, and the next one still listed.
 const extra = (r) => [r.off ? `${r.off} cancelled` : '', r.off && r.next ? `next listed ${time(r.next, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''].filter(Boolean);
 // On phones each table row stacks, and this line replaces the columns that would run off the screen.
-const brief = (r, week, last, from) => `<td class="brief">${[...extra(r), last ? `Last landing ${time(last, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '', week != null ? `${week} in 7 days` : '', from?.length ? `Flies from ${from.map(esc).join(', ')}` : ''].filter(Boolean).map((t, i) => `<span class="nb">${i ? '· ' : ''}${t}</span>`).join(' ')}</td>`;
+const brief = (r, week, last, from) => `<td class="brief">${[...extra(r), last ? `Last landing ${time(last, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '', week != null ? `${week} in 7 days` : '', from?.length ? `Flies from ${from.map(esc).join(', ')}` : ''].filter(Boolean).map((t, i, all) => `<span class="nb">${t}${i < all.length - 1 ? ' ·' : ''}</span>`).join(' ')}</td>`;
 const outlook = (r) => {
   const bits = extra(r);
   return st(r.state) + (bits.length ? `<small class="sub2">${bits.join(', ')}</small>` : '');
