@@ -1,6 +1,6 @@
 {
   "_help": "Updated by a scheduled check of news reports. 'checked' is when you last looked for new notices. level is 'warning' or 'closed' (closed = airlines are barred). Use a zone name from map.json, or give 'ring' as [[lon,lat],...]. Times are UTC. A notice that bars US airlines from Havana or all Cuban airspace must have level \"closed\" and \"bars\": \"havana\"; the page then shows the status as Suspended until its end time. If such a ban is extended or replaced, update its end time (or add the new notice) and keep the old id in the list. If it is lifted early, set end to the time it was lifted.",
-  "checked": "2026-12-30T16:58:00Z",
+  "checked": "2026-12-30T18:54:00Z",
   "notices": [
     {
       "id": "12/873",
@@ -107,6 +107,21 @@
       "end": "2026-12-30T19:00:00Z",
       "altitude": "all altitudes",
       "url": "https://antigua.news/2026/12/29/faa-narrows-cuba-flight-restrictions-east-havana"
+    },
+    {
+      "id": "A0064/26",
+      "title": "US airlines barred from eastern Cuba",
+      "ring": [
+        [-76.828, 19.227],
+        [-75.174, 21.968],
+        [-73.333, 20.0],
+        [-75.0, 18.58]
+      ],
+      "level": "closed",
+      "start": "2026-12-30T16:03:00Z",
+      "end": "2027-01-01T19:00:00Z",
+      "altitude": "all altitudes",
+      "url": "https://avweb.com/aviation-news/restrictions-over-cuba-airspace-extended/"
     },
     {
       "id": "W-174C, Dec 30",
