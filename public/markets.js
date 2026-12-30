@@ -11,8 +11,8 @@
   const ago = (m) => { const t = Date.now() / 1000 - 86400, h = m.history || []; let b = null; for (const x of h) if (x[0] <= t) b = x; return b && t - b[0] < 21600 ? b[1] : null; };
   $('oddslist').innerHTML = M.map((m, i) => `<li><i style="background:var(${COL[i]})"></i><div><b>${esc(m.question)}</b><span>${m.end ? `Closes ${day(m.end)}. ` : ''}${money(m.volume)} traded.</span></div><div class="p"><b id="odd${i}"></b><span id="chg${i}"></span></div></li>`).join('')
     || `<li class="none">No betting market on US military action against Cuba is open right now. New ones appear here when they open.</li>`;
-  const done = (D.closed || []).slice(0, 4);
-  $('oddsclosed').innerHTML = done.length ? 'Closed: ' + done.map((c) => `${esc(c.question)} ${c.result ? `<b>${c.result}</b>` : 'Result not recorded'}`).join('. ') + '.' : '';
+  const done = (D.closed || []).filter((c) => c.result && !(D.markets || []).some((m) => m.id === c.id)).slice(0, 4); // a market can drop off the list without having closed
+  $('oddsclosed').innerHTML = done.length ? 'Closed: ' + done.map((c) => `${esc(c.question)} <b>${esc(c.result)}</b>`).join('. ') + '.' : '';
   $('oddsnote').innerHTML = 'These are betting prices from Polymarket, not a forecast or official information, and they don’t affect the flight status above. Odds tied to a deadline usually shrink as it nears, even if tensions haven’t eased. Each market has its own definition of what counts.';
   const show = (i) => { const m = M[i], a = ago(m); $('odd' + i).textContent = pct(m.p); const d = a == null ? null : Math.round((m.p - a) * 100); $('chg' + i).textContent = d == null ? '' : d === 0 ? 'Flat, 24h' : `${d > 0 ? 'Up' : 'Down'} ${Math.abs(d)} ${Math.abs(d) === 1 ? 'pt' : 'pts'}, 24h`; };
   const state = (live) => {
