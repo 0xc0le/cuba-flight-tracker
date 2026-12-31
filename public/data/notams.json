@@ -1,20 +1,12 @@
 {
- "checked": "2026-12-31T10:54:56.075Z",
- "tried": "2026-12-31T10:54:56.075Z",
+ "checked": "2026-12-31T12:54:45.503Z",
+ "tried": "2026-12-31T12:54:45.503Z",
  "counts": {
-  "ZMA": 49,
+  "ZMA": 48,
   "MUFH": 8,
   "KICZ": 25
  },
  "notices": [
-  {
-   "id": "12/027",
-   "zone": "W-174C",
-   "start": "2026-12-31T04:01:00Z",
-   "end": "2026-12-31T11:30:00Z",
-   "level": "warning",
-   "altitude": "5,000 ft to 35,000 ft"
-  },
   {
    "id": "12/056",
    "zone": "W-174C",
@@ -49,6 +41,14 @@
   },
   {
    "id": "A2072/22",
+   "zone": "W-174G",
+   "start": "2027-01-03T11:00:00Z",
+   "end": "2027-01-03T12:54:45.503Z",
+   "level": "warning",
+   "standing": true
+  },
+  {
+   "id": "A2072/22",
    "zone": "W-174B",
    "start": "2026-12-31T11:00:00Z",
    "end": "2027-01-01T04:00:00Z",
@@ -72,6 +72,14 @@
    "standing": true
   },
   {
+   "id": "A2072/22",
+   "zone": "W-174B",
+   "start": "2027-01-03T11:00:00Z",
+   "end": "2027-01-03T12:54:45.503Z",
+   "level": "warning",
+   "standing": true
+  },
+  {
    "id": "A2073/22",
    "title": "Reserved military airspace: Marquesas Patricia Patty",
    "ring": [
@@ -162,6 +170,36 @@
    "standing": true
   },
   {
+   "id": "A2073/22",
+   "title": "Reserved military airspace: Marquesas Patricia Patty",
+   "ring": [
+    [
+     -82.083,
+     24.667
+    ],
+    [
+     -82.6,
+     24.45
+    ],
+    [
+     -82.517,
+     24.3
+    ],
+    [
+     -82.083,
+     24.5
+    ],
+    [
+     -82.083,
+     24.667
+    ]
+   ],
+   "start": "2027-01-03T11:00:00Z",
+   "end": "2027-01-03T12:54:45.503Z",
+   "level": "warning",
+   "standing": true
+  },
+  {
    "id": "A1576/23",
    "title": "Reserved military airspace: Giron Corridor",
    "ring": [
@@ -272,6 +310,44 @@
    ],
    "start": "2027-01-02T11:00:00Z",
    "end": "2027-01-03T04:00:00Z",
+   "level": "warning",
+   "standing": true
+  },
+  {
+   "id": "A1576/23",
+   "title": "Reserved military airspace: Giron Corridor",
+   "ring": [
+    [
+     -81.267,
+     24.533
+    ],
+    [
+     -80.933,
+     24.5
+    ],
+    [
+     -80.917,
+     24
+    ],
+    [
+     -81.317,
+     24
+    ],
+    [
+     -81.25,
+     24.417
+    ],
+    [
+     -81.267,
+     24.483
+    ],
+    [
+     -81.267,
+     24.533
+    ]
+   ],
+   "start": "2027-01-03T11:00:00Z",
+   "end": "2027-01-03T12:54:45.503Z",
    "level": "warning",
    "standing": true
   },
@@ -364,6 +440,37 @@
    ],
    "start": "2027-01-02T11:00:00Z",
    "end": "2027-01-03T04:00:00Z",
+   "level": "warning",
+   "intermittent": true,
+   "standing": true
+  },
+  {
+   "id": "A1613/23",
+   "title": "Reserved military airspace",
+   "ring": [
+    [
+     -82,
+     25.25
+    ],
+    [
+     -81.783,
+     25.25
+    ],
+    [
+     -81.783,
+     24.967
+    ],
+    [
+     -82,
+     24.967
+    ],
+    [
+     -82,
+     25.25
+    ]
+   ],
+   "start": "2027-01-03T11:00:00Z",
+   "end": "2027-01-03T12:54:45.503Z",
    "level": "warning",
    "intermittent": true,
    "standing": true
