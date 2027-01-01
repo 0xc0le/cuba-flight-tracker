@@ -14,7 +14,7 @@ date,scope,complete_data,American,Delta,Southwest,JetBlue,United,regular_us_tota
 2026-12-29,Havana,yes,0,0,0,0,0,0,1,1,5.6
 2026-12-30,Havana,yes,0,0,0,0,0,0,6,4,4.4
 2026-12-31,Havana,yes,0,0,0,0,0,0,1,4,3.3
-2027-01-01,Havana,no,0,0,0,0,0,0,0,0,
+2027-01-01,Havana,no,0,0,0,0,0,0,0,3,
 2026-12-17,All tracked Cuban airports,no,1,0,0,0,0,1,0,1,
 2026-12-18,All tracked Cuban airports,yes,11,1,1,0,0,13,5,13,
 2026-12-19,All tracked Cuban airports,yes,13,1,1,0,0,15,9,12,
@@ -30,4 +30,4 @@ date,scope,complete_data,American,Delta,Southwest,JetBlue,United,regular_us_tota
 2026-12-29,All tracked Cuban airports,yes,0,0,0,0,0,0,1,1,10
 2026-12-30,All tracked Cuban airports,yes,0,0,0,0,0,0,7,4,8
 2026-12-31,All tracked Cuban airports,no,0,0,0,0,0,0,3,5,
-2027-01-01,All tracked Cuban airports,no,0,0,0,0,0,0,0,0,
+2027-01-01,All tracked Cuban airports,no,0,0,0,0,0,0,0,3,
