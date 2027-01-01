@@ -1,6 +1,6 @@
 {
   "_help": "Updated by a scheduled check of news reports. 'checked' is when you last looked for new notices. level is 'warning' or 'closed' (closed = airlines are barred). Use a zone name from map.json, or give 'ring' as [[lon,lat],...]. Times are UTC. A notice that bars US airlines from Havana or all Cuban airspace must have level \"closed\" and \"bars\": \"havana\"; the page then shows the status as Suspended until its end time. If such a ban is extended or replaced, update its end time (or add the new notice) and keep the old id in the list. If it is lifted early, set end to the time it was lifted.",
-  "checked": "2027-01-01T10:53:00Z",
+  "checked": "2027-01-01T12:54:00Z",
   "notices": [
     {
       "id": "12/873",
