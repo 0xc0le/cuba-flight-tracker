@@ -1,8 +1,8 @@
 {
- "checked": "2027-01-02T12:05:36.852Z",
- "tried": "2027-01-02T16:05:55.225Z",
+ "checked": "2027-01-02T16:55:16.861Z",
+ "tried": "2027-01-02T16:55:16.861Z",
  "counts": {
-  "ZMA": 55,
+  "ZMA": 56,
   "MUFH": 3,
   "KICZ": 24
  },
@@ -35,7 +35,7 @@
    "id": "A2072/22",
    "zone": "W-174G",
    "start": "2027-01-05T11:00:00Z",
-   "end": "2027-01-05T12:05:36.852Z",
+   "end": "2027-01-05T16:55:16.861Z",
    "level": "warning",
    "standing": true
   },
@@ -67,7 +67,7 @@
    "id": "A2072/22",
    "zone": "W-174B",
    "start": "2027-01-05T11:00:00Z",
-   "end": "2027-01-05T12:05:36.852Z",
+   "end": "2027-01-05T16:55:16.861Z",
    "level": "warning",
    "standing": true
   },
@@ -187,7 +187,7 @@
     ]
    ],
    "start": "2027-01-05T11:00:00Z",
-   "end": "2027-01-05T12:05:36.852Z",
+   "end": "2027-01-05T16:55:16.861Z",
    "level": "warning",
    "standing": true
   },
@@ -339,7 +339,7 @@
     ]
    ],
    "start": "2027-01-05T11:00:00Z",
-   "end": "2027-01-05T12:05:36.852Z",
+   "end": "2027-01-05T16:55:16.861Z",
    "level": "warning",
    "standing": true
   },
@@ -462,7 +462,7 @@
     ]
    ],
    "start": "2027-01-05T11:00:00Z",
-   "end": "2027-01-05T12:05:36.852Z",
+   "end": "2027-01-05T16:55:16.861Z",
    "level": "warning",
    "intermittent": true,
    "standing": true
@@ -505,6 +505,5 @@
    "text": "SECURITY ...UNITED STATES OF AMERICA PROHIBITION AGAINST CERTAIN FLIGHTS\nIN PORTIONS OF THE TERRITORY AND AIRSPACE OF CUBA.\n\nTHOSE PERSONS DESCRIBED IN PARAGRAPH A (APPLICABILITY) ARE PROHIBITED FROM OPERATING AT ALL\nALTITUDES IN THE TERRITORY AND AIRSPACE OF CUBA WITHIN AN AREA DEFINED AS 191338N0764941W TO\n215806N0751026W TO 200000N0732000W TO 183448N0750000W TO POINT OF ORIGIN DUE TO SAFETY-OF-FLIGHT RISKS\nASSOCIATED WITH ONGOING MILITARY ACTIVITY.\n\nA. APPLICABILITY. THIS NOTAM APPLIES TO: ALL U.S. AIR CARRIERS AND COMMERCIAL OPERATORS; ALL PERSONS EXERCISING THE PRIVILEGES OF AN AIRMAN CER"
   }
  ],
- "unread": [],
- "error": "Sign-in failed: HTTP 403 (web page)"
+ "unread": []
 }
