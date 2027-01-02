@@ -1,16 +1,7 @@
 {
   "_help": "Updated by a scheduled check of news reports. 'checked' is when you last looked for new notices. level is 'warning' or 'closed' (closed = airlines are barred). Use a zone name from map.json, or give 'ring' as [[lon,lat],...]. Times are UTC. A notice that bars US airlines from Havana or all Cuban airspace must have level \"closed\" and \"bars\": \"havana\"; the page then shows the status as Suspended until its end time. If such a ban is extended or replaced, update its end time (or add the new notice) and keep the old id in the list. If it is lifted early, set end to the time it was lifted.",
-  "checked": "2027-01-02T14:54:00Z",
+  "checked": "2027-01-02T16:54:00Z",
   "notices": [
-    {
-      "id": "12/873",
-      "zone": "W-174C",
-      "level": "warning",
-      "start": "2026-12-26T04:01:00Z",
-      "end": "2026-12-26T11:59:00Z",
-      "altitude": "5,000 to about 35,000 ft",
-      "url": "https://tafs.uz/en/2026/12/27/us-activated-military-zone-w-174c-in-the-florida-straits-for-the-third-night-in-a-row"
-    },
     {
       "id": "12/892",
       "zone": "W-174C",
